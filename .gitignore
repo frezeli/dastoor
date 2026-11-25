@@ -1,0 +1,39 @@
+# Large reference media. Keep these files out of the repository.
+*.mp4
+*.mov
+*.mkv
+*.webm
+
+# Private research material. Never publish.
+/research-private/
+
+# Dependencies and build output
+node_modules/
+dist/
+.astro/
+.cache/
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+.impeccable/config.local.json
+
+# Tool output
+.playwright-cli/
+test-results/
+
+# Office and system files
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Not for the public repository: private plan, tool state, third-party images
+Dastoor - Project Plan*
+.claude/
+.impeccable/
+.playwright/
+skills-lock.json
+Partition-Archive-Images/
+Partition-Visual-Archive-1940-1950.md

@@ -1,0 +1,133 @@
+:root {
+  /* paper and ink: the 1948 stamps and the railway maps */
+  --paper: #f4f5ef;
+  --paper-shade: #e4e6dd;
+  --ink: #1d1a1c;
+  --ink-soft: #4b4549;
+  --carmine: #c4253a;
+  --sepia: #5d3b2c;
+  --green: #1f7a4d;
+  --ultra: #2443b6;
+
+  /* station nameboard */
+  --board: #1d1a1c;
+  --board-text: #f4efe2;
+
+  /* scene colours that the page needs before the canvas draws */
+  --sky: #5c8198;
+  --straw: #e9d7a4;
+
+  --f-ui: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --f-num: 'Besley Variable', 'Besley', Georgia, serif;
+  --f-script: 'Pacifico', 'Brush Script MT', cursive;
+  --shade: #2f2128;
+  --f-ur: 'Noto Nastaliq Urdu Variable', 'Noto Nastaliq Urdu', serif;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pad: clamp(14px, 2.4vw, 32px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--straw);
+  scrollbar-color: var(--ink) var(--straw);
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  font-family: var(--f-ui);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--carmine);
+  color: var(--paper);
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1.5px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ultra);
+  outline-offset: 3px;
+}
+
+[lang='ur'] {
+  font-family: var(--f-ur);
+  line-height: 2;
+}
+
+/* A control that looks like a station nameboard. */
+.board-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 44px;
+  padding: 0.55em 1.05em;
+  background: var(--board);
+  color: var(--board-text);
+  font-stretch: 112%;
+  font-weight: 750;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 2px var(--board), inset 0 0 0 3.5px var(--board-text);
+  transition:
+    transform 0.25s var(--ease-out),
+    background-color 0.2s;
+}
+.board-btn:hover {
+  background: color-mix(in srgb, var(--board) 86%, var(--board-text));
+}
+.board-btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

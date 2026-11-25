@@ -1,0 +1,1028 @@
+---
+import Base from '../layouts/Base.astro';
+import { stations, KIND_LABEL, CHECK_LABEL, type Kind, type Check } from '../data/line';
+
+const MARK: Record<Kind, string> = {
+  instrument: '<rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="6" width="4" height="4" fill="currentColor"/>',
+  court: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>',
+  office: '<path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 5.6 10.4 8 8 10.4 5.6 8Z" fill="currentColor"/>',
+};
+const CHECK: Record<Check, string> = {
+  P: '<circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="2"/>',
+  S: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>',
+  U: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.6 2.2"/>',
+};
+const short = (d: string) => d.replace(/(\d+) (\w{3})\w* (\d+)/, '$1 $2 $3');
+const first = stations[0];
+const last = stations[stations.length - 1];
+const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
+---
+
+<Base title="Dastoor. The constitutional history of Pakistan, as a railway line" description="Travel back along the constitutional history of Pakistan. Each station is one dated event with its sources.">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="bar">
+    <a class="bar-mark" href={import.meta.env.BASE_URL} aria-label="Dastoor, start of the line">Dastoor</a>
+    <a class="board-btn" href={`${import.meta.env.BASE_URL}list`}>Timetable</a>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Dastoor <span lang="ur" dir="rtl">دستور</span></h1>
+      <p>The constitutional history of Pakistan, on one railway line. This train travels back in time.</p>
+    </div>
+
+    <p class="cue" aria-hidden="true">
+      Scroll to travel
+      <svg viewBox="0 0 16 24" width="16" height="24"><path d="M8 1v20M2 15l6 7 6-7" fill="none" stroke="currentColor" stroke-width="2.4"></path></svg>
+    </p>
+
+    {
+      stations.map((st, i) => (
+        <article class="cap" data-i={i} data-kind={st.kind} inert>
+          <div class="slip">
+            <p class="cap-date">
+              <time datetime={st.iso}>{st.date}</time>
+            </p>
+            <h2>{st.title}</h2>
+            <p class="cap-meta">
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" set:html={MARK[st.kind]} />
+              {KIND_LABEL[st.kind]}. {st.body}
+            </p>
+            <p class="cap-sum">{st.summary}</p>
+            <div class="cap-actions">
+              <button class="board-btn" data-open={i}>
+                Open the record
+              </button>
+              {i < stations.length - 1 ? (
+                <button class="next" data-go={i + 1}>
+                  Next: {short(stations[i + 1].date)}
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <path d="M8 1v12M3 8.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" />
+                  </svg>
+                </button>
+              ) : (
+                <button class="next" data-go-end>
+                  Past this station
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <path d="M8 1v12M3 8.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
+      ))
+    }
+
+    <div class="travel" aria-hidden="true">
+      <p class="travel-days"><span data-days>1 day</span> earlier</p>
+      <p class="travel-to">Next station: <span data-to></span></p>
+    </div>
+
+    <nav class="route" aria-label="Stations on this part of the line">
+      <ol>
+        {
+          stations.map((st, i) => (
+            <li>
+              <button data-go={i} aria-label={`Go to ${st.date}: ${st.title}`}>
+                <span class="stop" />
+                <span class="stop-label">{short(st.date)}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ol>
+      <span class="route-train" aria-hidden="true"></span>
+    </nav>
+
+    <div class="end" inert>
+      <div class="slip">
+        <h2>The line continues to 14 August 1947.</h2>
+        <p>
+          This part of the track is not built yet. {stations.length} stations are open, from {first.date} back to {last.date}.
+        </p>
+        <div class="cap-actions">
+          <a class="board-btn" href={`${import.meta.env.BASE_URL}list`}>Read the timetable</a>
+          <button class="next" data-go="0">Return to the first station</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fallback">
+      <div class="slip">
+        <h2>This device cannot draw the moving line.</h2>
+        <p>The timetable has the same record, with each date, each statement and each check mark.</p>
+        <div class="cap-actions">
+          <a class="board-btn" href={`${import.meta.env.BASE_URL}list`}>Read the timetable</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="journey" style={`height:${SCREENS}svh`}></div>
+  </main>
+
+  <aside class="rec" aria-label="Record" inert>
+    <button class="rec-close" aria-label="Close the record">
+      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2 2l12 12M14 2 2 14" fill="none" stroke="currentColor" stroke-width="2.2"></path></svg>
+    </button>
+    {
+      stations.map((st, i) => (
+        <article class="sheet" data-i={i} data-kind={st.kind} hidden>
+          <svg class="postmark" viewBox="0 0 220 140" width="220" height="140" aria-hidden="true">
+            <defs>
+              <path id={`pm-top-${i}`} d="M17 70a53 53 0 0 1 106 0" />
+              <path id={`pm-bot-${i}`} d="M11 70a59 59 0 0 0 118 0" />
+              <filter id={`pm-ink-${i}`} x="-4%" y="-4%" width="108%" height="108%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={i * 7 + 3} result="fine" />
+                <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed={i * 5 + 11} result="coarse" />
+                <feComposite in="fine" in2="coarse" operator="arithmetic" k1="0" k2="0.5" k3="0.9" k4="0" result="mix" />
+                <feColorMatrix in="mix" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 8 -4.3" result="mask" />
+                <feComposite in="SourceGraphic" in2="mask" operator="in" />
+              </filter>
+            </defs>
+            <g fill="none" stroke="currentColor" filter={`url(#pm-ink-${i})`}>
+              <circle cx="70" cy="70" r="66" stroke-width="3" />
+              <circle cx="70" cy="70" r="42" stroke-width="2" />
+              <path d="M140 38q10-9 20 0t20 0 20 0 20 0M140 59q10-9 20 0t20 0 20 0 20 0M140 80q10-9 20 0t20 0 20 0 20 0M140 101q10-9 20 0t20 0 20 0 20 0" stroke-width="3" />
+            </g>
+            <g fill="currentColor" font-family="Archivo Variable, sans-serif" font-weight="800" text-anchor="middle">
+              <text font-size="14" letter-spacing="3">
+                <textPath href={`#pm-top-${i}`} startOffset="50%">
+                  DASTOOR
+                </textPath>
+              </text>
+              <text font-size="11.5" letter-spacing="2.2">
+                <textPath href={`#pm-bot-${i}`} startOffset="50%">
+                  DRAFT RECORD
+                </textPath>
+              </text>
+              <text x="70" y="66" font-size="19">
+                {st.board.split(' ').slice(0, 2).join(' ')}
+              </text>
+              <text x="70" y="87" font-size="19">
+                {st.board.split(' ')[2]}
+              </text>
+            </g>
+          </svg>
+
+          <header class="sheet-head">
+            <p class="sheet-date">
+              <time datetime={st.iso}>{st.date}</time>
+            </p>
+            <h2>{st.title}</h2>
+            <p class="sheet-meta">
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" set:html={MARK[st.kind]} />
+              {KIND_LABEL[st.kind]}. {st.body}
+            </p>
+            {st.cites.length > 0 && <p class="sheet-cites">{st.cites.join(' · ')}</p>}
+            <p class="sheet-sum">{st.summary}</p>
+          </header>
+
+          {st.votes && (
+            <section class="votes">
+              <h3>Votes</h3>
+              <ul>
+                {st.votes.map((v) => (
+                  <li>
+                    <span class="dots" aria-hidden="true">
+                      {Array.from({ length: v.n }).map(() => (
+                        <i />
+                      ))}
+                    </span>
+                    <span class="vote-n">{v.n}</span>
+                    <span class="vote-label">{v.label}</span>
+                  </li>
+                ))}
+              </ul>
+              {st.voteNote && <p class="note">{st.voteNote}</p>}
+            </section>
+          )}
+
+          <section class="claims">
+            <h3>Record</h3>
+            <ul>
+              {st.claims.map((c) => (
+                <li>
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" set:html={CHECK[c.check]} />
+                  <p>
+                    {c.text}
+                    <span class="check">{CHECK_LABEL[c.check]}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <footer class="sheet-foot">
+            <p>
+              <strong>Status: draft.</strong> The print check is open for each statement. This is not an official record, and it is not legal advice.
+            </p>
+          </footer>
+        </article>
+      ))
+    }
+  </aside>
+
+  <noscript>
+    <p class="noscript">This page needs scripts for the moving line. <a href={`${import.meta.env.BASE_URL}list`}>Read the same record as a timetable.</a></p>
+  </noscript>
+</Base>
+
+<style>
+  #scene {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+  }
+  :global(html.ready) #scene {
+    opacity: 1;
+  }
+
+  /* paper tooth over the whole picture */
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .29 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+    opacity: 0.4;
+  }
+
+  .bar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--pad);
+    pointer-events: none;
+  }
+  .bar > * {
+    pointer-events: auto;
+  }
+  .bar-mark {
+    font-family: var(--f-script);
+    font-size: 1.75rem;
+    line-height: 1.3;
+    color: #fbf6e6;
+    text-decoration: none;
+    /* painted letters: a dark edge and a hard shade, as on the 1945 cover */
+    -webkit-text-stroke: 2px var(--shade);
+    paint-order: stroke fill;
+    text-shadow: 1.5px 2px 0 var(--shade);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition:
+      opacity 0.4s,
+      transform 0.5s var(--ease-out);
+  }
+  :global(html.moved) .bar-mark {
+    opacity: 1;
+    transform: none;
+  }
+
+  .intro {
+    position: fixed;
+    z-index: 3;
+    left: var(--pad);
+    top: clamp(56px, 7vh, 84px);
+    max-width: min(33rem, 86vw);
+    transition:
+      opacity 0.5s,
+      transform 0.7s var(--ease-out);
+  }
+  :global(html.moved) .intro {
+    opacity: 0;
+    transform: translateY(-28px);
+    pointer-events: none;
+  }
+  .intro h1 {
+    font-family: var(--f-script);
+    font-weight: 400;
+    font-size: clamp(3.6rem, 7.6vw, 6.6rem);
+    line-height: 1.2;
+    color: #fbf6e6;
+    -webkit-text-stroke: 0.05em var(--shade);
+    paint-order: stroke fill;
+    text-shadow: 0.05em 0.07em 0 var(--shade);
+    white-space: nowrap;
+  }
+  .intro h1 span {
+    font-size: 0.4em;
+    font-weight: 600;
+    margin-inline-start: 0.3em;
+    vertical-align: 0.35em;
+    -webkit-text-stroke: 0.14em var(--shade);
+    text-shadow: 0.08em 0.1em 0 var(--shade);
+  }
+  .intro p {
+    margin-top: 0.35rem;
+    width: fit-content;
+    max-width: 17.5rem;
+    padding: 0.55rem 0.8rem 0.6rem;
+    background: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 560;
+    line-height: 1.38;
+    text-wrap: pretty;
+    transform: rotate(-1deg);
+    transform-origin: 0 0;
+  }
+
+  .cue {
+    position: fixed;
+    z-index: 3;
+    left: 50%;
+    bottom: var(--pad);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.5em 0.9em;
+    background: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 700;
+    font-stretch: 112%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: opacity 0.4s;
+  }
+  .cue svg {
+    animation: nudge 1.8s var(--ease-out) infinite;
+  }
+  :global(html.moved) .cue {
+    opacity: 0;
+  }
+  @keyframes nudge {
+    0%,
+    100% {
+      transform: translateY(-3px);
+    }
+    55% {
+      transform: translateY(4px);
+    }
+  }
+
+  /* a slip of paper with a perforated edge at the top and the bottom */
+  .slip {
+    --r: 5px;
+    background: var(--paper);
+    padding: 1.6rem 1.5rem 1.5rem;
+    mask:
+      radial-gradient(var(--r) at 50% 0, #0000 96%, #000) 50% 0 / calc(var(--r) * 3.4) 51% repeat-x,
+      radial-gradient(var(--r) at 50% 100%, #0000 96%, #000) 50% 100% / calc(var(--r) * 3.4) 51% repeat-x;
+  }
+
+  .fallback {
+    display: none;
+    position: fixed;
+    z-index: 6;
+    left: var(--pad);
+    bottom: var(--pad);
+    width: min(25.5rem, calc(100vw - 2 * var(--pad)));
+    filter: drop-shadow(0 10px 18px rgb(50 36 20 / 0.32));
+  }
+  .fallback h2 {
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.2;
+  }
+  .fallback p {
+    margin-top: 0.6rem;
+    color: var(--ink-soft);
+  }
+  :global(html.noscene) .fallback {
+    display: block;
+  }
+  :global(html.noscene) :is(.cap, .end, .route, .cue, .travel, .journey) {
+    display: none;
+  }
+
+  .cap,
+  .end {
+    position: fixed;
+    z-index: 4;
+    left: var(--pad);
+    bottom: var(--pad);
+    width: min(25.5rem, calc(100vw - 2 * var(--pad) - 44px));
+    filter: drop-shadow(0 10px 18px rgb(50 36 20 / 0.32));
+    opacity: 0;
+    transform: translateY(26px) rotate(-1.2deg);
+    transform-origin: 0 100%;
+    pointer-events: none;
+    transition:
+      opacity 0.3s,
+      transform 0.55s var(--ease-out);
+  }
+  .cap.on,
+  .end.on {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .cap[data-kind='instrument'] {
+    --k: var(--carmine);
+  }
+  .cap[data-kind='court'] {
+    --k: var(--ultra);
+  }
+  .cap[data-kind='office'] {
+    --k: var(--sepia);
+  }
+  .cap-date {
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-size: clamp(1.75rem, 2.6vw, 2.3rem);
+    line-height: 1.05;
+    font-variant-numeric: lining-nums;
+    color: var(--k);
+  }
+  .cap h2,
+  .end h2 {
+    margin-top: 0.5rem;
+    font-size: 1.3125rem;
+    font-weight: 780;
+    font-stretch: 96%;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .cap-meta,
+  .sheet-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--k);
+  }
+  .cap-meta svg,
+  .sheet-meta svg {
+    flex: none;
+  }
+  .cap-sum,
+  .end p {
+    margin-top: 0.6rem;
+    max-width: 34ch;
+    color: var(--ink-soft);
+    text-wrap: pretty;
+  }
+  .cap-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.1rem;
+    margin-top: 1.1rem;
+  }
+  .next {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-height: 44px;
+    font-size: 1rem;
+    font-weight: 680;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  .next svg {
+    transition: transform 0.3s var(--ease-out);
+  }
+  .next:hover svg {
+    transform: translateY(3px);
+  }
+
+  .travel {
+    position: fixed;
+    z-index: 3;
+    left: var(--pad);
+    bottom: var(--pad);
+    padding: 0.7rem 1rem 0.75rem;
+    background: var(--board);
+    color: var(--board-text);
+    box-shadow:
+      inset 0 0 0 3px var(--board),
+      inset 0 0 0 4.5px var(--board-text);
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 0.3s,
+      transform 0.5s var(--ease-out);
+  }
+  .travel.on {
+    opacity: 1;
+    transform: none;
+  }
+  .travel-days {
+    font-size: 1.3125rem;
+    font-weight: 800;
+    font-stretch: 118%;
+    line-height: 1.15;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+  .travel-to {
+    font-size: 0.875rem;
+    font-weight: 560;
+    opacity: 0.86;
+  }
+
+  /* route line: a railway map line with eight stops */
+  .route {
+    --h: min(46vh, 400px);
+    position: fixed;
+    z-index: 4;
+    right: var(--pad);
+    top: 50%;
+    height: var(--h);
+    transform: translateY(-50%);
+    transition: opacity 0.3s;
+  }
+  .route ol {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .route ol::before {
+    content: '';
+    position: absolute;
+    right: 8px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--carmine);
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+  .route li {
+    position: relative;
+    height: 0;
+  }
+  .route button {
+    position: absolute;
+    right: -12px;
+    top: -22px;
+    height: 44px;
+    padding-right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .stop {
+    order: 2;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 4px solid var(--ink);
+    transition:
+      transform 0.3s var(--ease-out),
+      background-color 0.2s;
+  }
+  .route li.on .stop {
+    background: var(--ink);
+    transform: scale(1.15);
+  }
+  .stop-label {
+    padding: 0.2em 0.55em;
+    background: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 750;
+    font-stretch: 108%;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(8px);
+    transition:
+      opacity 0.2s,
+      transform 0.3s var(--ease-out);
+  }
+  .route li.on .stop-label,
+  .route button:hover .stop-label,
+  .route button:focus-visible .stop-label {
+    opacity: 1;
+    transform: none;
+  }
+  .route-train {
+    position: absolute;
+    right: 4px;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--carmine);
+    box-shadow: 0 0 0 3px var(--paper);
+    pointer-events: none;
+    transform: translateY(calc(var(--pos, 0) * var(--h)));
+  }
+
+  .journey {
+    position: relative;
+    pointer-events: none;
+  }
+
+  /* record sheet */
+  .rec {
+    position: fixed;
+    z-index: 8;
+    inset: 0 0 0 auto;
+    width: min(35rem, 100vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+    padding: clamp(1.4rem, 4vw, 2.6rem);
+    padding-left: calc(clamp(1.4rem, 4vw, 2.6rem) + 10px);
+    transform: translateX(104%);
+    transition: transform 0.6s var(--ease-out);
+    --r: 6px;
+    mask: radial-gradient(var(--r) at 0 50%, #0000 96%, #000) 0 50% / 100% calc(var(--r) * 3.4) repeat-y;
+    scrollbar-color: var(--ink) var(--paper);
+    scrollbar-width: thin;
+  }
+  .rec.on {
+    transform: none;
+  }
+  .rec-close {
+    position: sticky;
+    top: 0;
+    float: right;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    background: var(--board);
+    color: var(--board-text);
+    transition: transform 0.25s var(--ease-out);
+  }
+  .rec-close:active {
+    transform: scale(0.94);
+  }
+  .sheet {
+    position: relative;
+  }
+  .sheet[data-kind='instrument'] {
+    --k: var(--carmine);
+  }
+  .sheet[data-kind='court'] {
+    --k: var(--ultra);
+  }
+  .sheet[data-kind='office'] {
+    --k: var(--sepia);
+  }
+  .postmark {
+    display: block;
+    width: min(220px, 62%);
+    height: auto;
+    color: var(--k);
+    opacity: 0.86;
+    transform: rotate(-9deg);
+    transform-origin: 30% 50%;
+    margin: 0.2rem 0 1.3rem -0.3rem;
+  }
+  .rec.on .sheet:not([hidden]) .postmark {
+    animation: strike 0.5s var(--ease-out) 0.32s backwards;
+  }
+  @keyframes strike {
+    from {
+      opacity: 0;
+      transform: rotate(-17deg) scale(1.5);
+      filter: blur(3px);
+    }
+  }
+  .sheet-date {
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-size: clamp(1.75rem, 2.6vw, 2.3rem);
+    line-height: 1.05;
+    color: var(--k);
+  }
+  .sheet h2 {
+    margin-top: 0.6rem;
+    font-size: 1.3125rem;
+    font-weight: 800;
+    font-stretch: 92%;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .sheet-cites {
+    margin-top: 0.4rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sheet-sum {
+    margin-top: 0.9rem;
+    max-width: 58ch;
+    font-size: 1rem;
+    text-wrap: pretty;
+  }
+  .sheet h3 {
+    margin-top: 2.2rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 3px solid var(--ink);
+    font-size: 0.875rem;
+    font-weight: 800;
+    font-stretch: 116%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .claims li {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    gap: 0.8rem;
+    align-items: start;
+    padding: 0.85rem 0;
+    border-bottom: 1.5px solid var(--paper-shade);
+  }
+  .claims svg {
+    margin-top: 0.25em;
+    color: var(--k);
+  }
+  .check {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--k);
+  }
+  .votes ul {
+    margin-top: 0.3rem;
+  }
+  .votes li {
+    display: grid;
+    grid-template-columns: minmax(7.4rem, auto) 2ch 1fr;
+    gap: 0.9rem;
+    align-items: center;
+    padding: 0.7rem 0;
+    border-bottom: 1.5px solid var(--paper-shade);
+  }
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .dots i {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--ink);
+  }
+  .vote-n {
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-size: 1.3125rem;
+    line-height: 1;
+    text-align: right;
+  }
+  .vote-label {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .note {
+    margin-top: 0.7rem;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+  .sheet-foot {
+    margin-top: 2.2rem;
+    padding: 1rem 1.1rem;
+    background: var(--paper-shade);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .noscript {
+    position: fixed;
+    z-index: 9;
+    inset: auto var(--pad) var(--pad);
+    padding: 1rem;
+    background: var(--paper);
+  }
+
+  @media (max-width: 700px) {
+    .route {
+      right: 6px;
+      --h: min(27vh, 230px);
+      top: 36%;
+    }
+    .stop {
+      width: 16px;
+      height: 16px;
+      border-width: 3px;
+    }
+    .route ol::before {
+      right: 6px;
+    }
+    .route-train {
+      right: 2px;
+    }
+    .stop-label {
+      display: none;
+    }
+    .slip {
+      padding: 1.15rem 1.05rem 1rem;
+    }
+    .cap-date {
+      font-size: 1.75rem;
+    }
+    .cap h2,
+    .end h2 {
+      margin-top: 0.3rem;
+      font-size: 1.3125rem;
+    }
+    .cap-meta {
+      margin-top: 0.4rem;
+    }
+    .cap-sum,
+    .end p {
+      margin-top: 0.4rem;
+      font-size: 1rem;
+    }
+    .cap-actions {
+      margin-top: 0.75rem;
+    }
+    .intro {
+      top: 68px;
+    }
+    .intro h1 {
+      font-size: 3.6rem;
+    }
+    .cue {
+      display: none;
+    }
+    .intro p {
+      font-size: 0.875rem;
+      max-width: 12.4rem;
+      padding: 0.55rem 0.7rem 0.6rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cue svg {
+      animation: none;
+    }
+    .cap,
+    .end,
+    .travel,
+    .rec,
+    .intro,
+    .bar-mark {
+      transition-duration: 0.01s;
+    }
+    .rec.on .sheet:not([hidden]) .postmark {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { startScene, type FrameState, type Scene } from '../scene/main';
+  import { stations, daysBetween } from '../data/line';
+
+  history.scrollRestoration = 'manual';
+  const canvas = document.getElementById('scene') as HTMLCanvasElement;
+  const root = document.documentElement;
+  const caps = [...document.querySelectorAll<HTMLElement>('.cap')];
+  const stops = [...document.querySelectorAll<HTMLElement>('.route li')];
+  const sheets = [...document.querySelectorAll<HTMLElement>('.sheet')];
+  const rec = document.querySelector<HTMLElement>('.rec')!;
+  const end = document.querySelector<HTMLElement>('.end')!;
+  const travel = document.querySelector<HTMLElement>('.travel')!;
+  const daysEl = travel.querySelector<HTMLElement>('[data-days]')!;
+  const toEl = travel.querySelector<HTMLElement>('[data-to]')!;
+  const route = document.querySelector<HTMLElement>('.route')!;
+
+  let shown = -2;
+  let travelKey = '';
+  let open = -1;
+  let opener: HTMLElement | null = null;
+  let started = false;
+
+  const setOn = (el: HTMLElement, on: boolean) => {
+    el.classList.toggle('on', on);
+    el.inert = !on;
+  };
+
+  const made = await startScene(
+    canvas,
+    stations.map((s) => ({ en: s.board, ur: s.boardUr })),
+    (s: FrameState) => {
+      root.classList.toggle('moved', s.p > 0.006);
+      const atEnd = s.tail > 0.45;
+      const idx = s.standing && !atEnd ? s.from : -1;
+      if (idx !== shown) {
+        shown = idx;
+        caps.forEach((c, i) => setOn(c, i === idx && open < 0));
+        // the address names the station, so that a visitor can share it
+        if (idx >= 0 && started) history.replaceState(null, '', idx === 0 ? location.pathname + location.search : `#${stations[idx].id}`);
+        if (open >= 0 && open !== idx) closeRecord(false);
+      }
+      const near = s.t < 0.5 ? s.from : s.to;
+      stops.forEach((li, i) => li.classList.toggle('on', i === near));
+      route.style.setProperty('--pos', String(s.route));
+      setOn(end, atEnd);
+      const moving = !s.standing;
+      travel.classList.toggle('on', moving);
+      if (moving) {
+        const key = `${s.from}-${s.to}`;
+        if (key !== travelKey) {
+          travelKey = key;
+          toEl.textContent = stations[s.to].date;
+          const n = daysBetween(stations[s.from], stations[s.to]);
+          daysEl.textContent = n === 1 ? '1 day' : `${n} days`;
+        }
+      }
+    },
+  ).catch(() => null);
+  // No WebGL: show the way to the timetable.
+  if (!made) root.classList.add('noscene');
+  const scene: Scene = made ?? { anchors: stations.map(() => 0), span: 1, setFocus() {}, setShift() {}, snap() {} };
+  root.classList.add('ready');
+
+  const goTo = (p: number) => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: p * max + 2, behavior: reduce ? 'auto' : 'smooth' });
+  };
+
+  function openRecord(i: number, from: HTMLElement, now = false) {
+    open = i;
+    opener = from;
+    sheets.forEach((sh, k) => (sh.hidden = k !== i));
+    rec.scrollTop = 0;
+    setOn(rec, true);
+    caps.forEach((c) => setOn(c, false));
+    scene.setFocus(true, now);
+    scene.setShift(window.innerWidth > 1000 ? 6.6 : 0, now);
+    rec.querySelector<HTMLElement>('.rec-close')!.focus({ preventScroll: true });
+  }
+
+  function closeRecord(restore = true) {
+    if (open < 0) return;
+    open = -1;
+    setOn(rec, false);
+    caps.forEach((c, k) => setOn(c, k === shown));
+    scene.setFocus(false);
+    scene.setShift(0);
+    if (restore) opener?.focus({ preventScroll: true });
+  }
+
+  // A link can name a station: /#twenty-seventh-amendment. Add /record to open its record.
+  // ?at=2.5 puts the train between stations. It is for review screenshots.
+  const [hashId, hashPart] = location.hash.slice(1).split('/');
+  const linked = stations.findIndex((s) => s.id === hashId);
+  const at = new URLSearchParams(location.search).get('at');
+  if (linked > 0 || at !== null) {
+    const target = at !== null ? Number(at) / scene.span : scene.anchors[linked];
+    const pin = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo({ top: target * max + (at !== null ? 0 : 2), behavior: 'instant' });
+      scene.snap();
+    };
+    pin();
+    // Hold the linked place if the window changes size before the visitor moves.
+    window.addEventListener('resize', pin);
+    const release = () => window.removeEventListener('resize', pin);
+    for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(ev, release, { once: true, passive: true });
+  }
+  if (linked >= 0 && hashPart === 'record') {
+    openRecord(linked, document.querySelector<HTMLElement>(`[data-open="${linked}"]`)!, true);
+  }
+  started = true;
+
+  // A change of the address while the page is open also moves the train.
+  window.addEventListener('hashchange', () => {
+    const [id, part] = location.hash.slice(1).split('/');
+    const i = stations.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    closeRecord(false);
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    window.scrollTo({ top: scene.anchors[i] * max + 2, behavior: 'instant' });
+    scene.snap();
+    if (part === 'record') openRecord(i, document.querySelector<HTMLElement>(`[data-open="${i}"]`)!, true);
+  });
+
+  document.addEventListener('click', (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-open],[data-go],[data-go-end],.rec-close');
+    if (!t) return;
+    if (t.dataset.open !== undefined) openRecord(Number(t.dataset.open), t);
+    else if (t.dataset.go !== undefined) {
+      closeRecord(false);
+      goTo(scene.anchors[Number(t.dataset.go)]);
+    } else if (t.dataset.goEnd !== undefined) goTo(1);
+    else closeRecord();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeRecord();
+  });
+</script>
