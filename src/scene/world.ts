@@ -81,8 +81,9 @@ export function buildSky(): THREE.Mesh {
 
 export function buildGround(total: number): THREE.Mesh {
   const t = groundTexture();
-  t.repeat.set(38, 38);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), toonMap(t));
+  const size = Math.max(12000, total + 7000);
+  t.repeat.set(size / 316, size / 316);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), toonMap(t));
   m.rotation.x = -Math.PI / 2;
   m.position.set(0, 0, total / 2);
   m.receiveShadow = true;
@@ -140,6 +141,8 @@ export function buildLand(line: Line, total: number, stationS: number[]): THREE.
   const g = new THREE.Group();
   let r = rng(1947);
   const dummy = new THREE.Object3D();
+  // The first prototype had eight stations. The counts below grow with the length of the line.
+  const scale = Math.max(1, total / 2440);
   // keep the station and the camera positions beside it clear
   const nearStation = (s: number, l: number) =>
     stationS.some((x) => s > x - 130 && s < x + 70) && ((l > 0 && l < 34) || (l < 0 && l > -96));
@@ -187,7 +190,7 @@ export function buildLand(line: Line, total: number, stationS: number[]): THREE.
   const tuftGeo = blob(0.5, 1);
   tuftGeo.scale(1, 0.7, 1);
   tuftGeo.translate(0, 0.2, 0);
-  const TUFT = 3200;
+  const TUFT = Math.round(3200 * scale);
   const tufts = new THREE.InstancedMesh(tuftGeo, toon(0xffffff), TUFT);
   const tuftCols = [0xb9a659, 0xa89c55, 0xc8b56c, 0x8f9a55, 0xb39a52];
   for (let i = 0; i < TUFT; i++) {
@@ -221,13 +224,13 @@ export function buildLand(line: Line, total: number, stationS: number[]): THREE.
   const crownGeo = mergeGeometries(crown)!;
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 4.2, 7);
   trunkGeo.translate(0, 2.1, 0);
-  const COUNT = 760;
+  const COUNT = Math.round(760 * scale);
   const crowns = new THREE.InstancedMesh(crownGeo, toon(0xffffff), COUNT);
   const trunks = new THREE.InstancedMesh(trunkGeo, toon(C.trunk), COUNT);
   const treeCols = [C.tree1, C.tree2, C.tree3, C.tree1];
   n = 0;
   let guard = 0;
-  while (n < COUNT && guard++ < 6000) {
+  while (n < COUNT && guard++ < COUNT * 8) {
     const s = -420 + r() * (total + 900);
     const far = r();
     const l = (r() > 0.5 ? 1 : -1) * (17 + far * far * 430);
@@ -250,11 +253,11 @@ export function buildLand(line: Line, total: number, stationS: number[]): THREE.
   // low bushes at the edge of the ballast
   const bushGeo = blob(1);
   bushGeo.scale(1, 0.62, 1);
-  const BUSH = 520;
+  const BUSH = Math.round(520 * scale);
   const bushes = new THREE.InstancedMesh(bushGeo, toon(0xffffff), BUSH);
   n = 0;
   guard = 0;
-  while (n < BUSH && guard++ < 4000) {
+  while (n < BUSH && guard++ < BUSH * 8) {
     const s = -120 + r() * (total + 500);
     const l = (r() > 0.5 ? 1 : -1) * (4.6 + r() * 16);
     if (nearStation(s, l) || (l < 0 && l > -5)) continue;
@@ -274,11 +277,11 @@ export function buildLand(line: Line, total: number, stationS: number[]): THREE.
   // houses in small groups
   const houseGeo = new THREE.BoxGeometry(1, 1, 1);
   houseGeo.translate(0, 0.5, 0);
-  const HOUSE = 150;
+  const HOUSE = Math.round(150 * scale);
   const houses = new THREE.InstancedMesh(houseGeo, toon(0xffffff), HOUSE);
   const wallCols = [0xf0e6c8, 0xe6d3a3, 0xd9b98a, 0xf4ecd8, 0xc98f6a];
   n = 0;
-  for (let c = 0; c < 26 && n < HOUSE; c++) {
+  for (let c = 0; c < Math.round(26 * scale) && n < HOUSE; c++) {
     const cs = -200 + r() * (total + 600);
     const cl = (r() > 0.5 ? 1 : -1) * (70 + r() * 260);
     const m = 3 + Math.floor(r() * 4);
@@ -327,8 +330,9 @@ export function buildPoles(line: Line, s0: number, s1: number, stationS: number[
   let made = 0;
   for (let k = 0; k < count; k++) {
     const s = s0 + k * gap;
-    // no pole in the middle of a station view
-    if (stationS.some((x) => s > x - 50 && s < x + 8)) continue;
+    // no pole in the middle of a station view, and none in front of the camera of zoom level 2
+    // Branch tracks of an era can lie beside the train, so the clear part is long.
+    if (stationS.some((x) => s > x - 72 && s < x + 46)) continue;
     const i = made++;
     line.place(dummy, s, L, 0);
     dummy.updateMatrix();
@@ -381,8 +385,43 @@ const VARIANTS: [string, string, string][] = [
   ['#b9b3a2', '#8d8778', '#d6d1c2'],
 ];
 
+const facades = new Map<string, THREE.Material>();
+/** One wall texture for each wall colour. Thirty stations share six textures. */
+function facade(base: string, dark: string, light: string, seed: number, bays: number): THREE.Material {
+  const key = `${base}:${bays}`;
+  let m = facades.get(key);
+  if (!m) {
+    m = toonMap(facadeTexture(base, dark, light, seed, bays));
+    facades.set(key, m);
+  }
+  return m;
+}
+
+/**
+ * Places at a station where a blip of zoom level 2 can stand: distance along the track from the stop position,
+ * lateral offset (left is positive) and height.
+ */
+export const ANCHORS: [number, number, number][] = [
+  [BOARD.ds, BOARD.l, BOARD.y], // nameboard
+  [-1.5, 0, 3.4], // front of the locomotive
+  [-10, 0, 4.6], // cab
+  [-34, 6.4, 6.9], // canopy
+  [-44, 15.2, 12.2], // tower of the building
+  [-27, 0, 4.6], // first coach
+  [-16, 8.6, 5.5], // lamp
+  [-12, 3.4, 5.9], // water column
+  [-4.6, 6.2, 3.4], // small object of the era, on the platform
+  [-52, 11, 4.6], // wall of the building
+  [10, 6, 1.7], // end of the platform
+  [-45, 0, 4.6], // second coach
+  [7, 0, 0.9], // track in front of the train
+  [-19, 15.4, 5.6], // large board of the era, behind the platform
+  [-60, 15.2, 7.6], // far end of the building
+  [-72, 60, 24], // sky above the fields
+];
+
 /** One station: platform, building, canopy, nameboards, lamps, water column and signal. */
-export function buildStation(line: Line, s: number, en: string, ur: string, index: number, signals: Signal[]): THREE.Group {
+export function buildStation(line: Line, s: number, en: string, ur: string, index: number, signals: Signal[], board: 'black' | 'white' = 'black'): THREE.Group {
   const g = new THREE.Group();
   const PT = 1.12;
   const a = s - 96;
@@ -423,15 +462,15 @@ export function buildStation(line: Line, s: number, en: string, ur: string, inde
   b1.add(box(8.6, 0.4, 30.6, toon(C.cream), 0, 6.8, 0));
   b1.add(box(8.2, 3.2, 9, wall, 0, 8.4, 0));
   b1.add(box(8.8, 0.4, 9.6, toon(C.cream), 0, 10.2, 0));
-  const facade = mesh(new THREE.PlaneGeometry(30, 6.6), toonMap(facadeTexture(base, dark, light, index + 4, 9)), -4.02, 3.3, 0);
-  facade.rotation.y = -Math.PI / 2;
-  b1.add(facade);
-  const upper = mesh(new THREE.PlaneGeometry(9, 3.2), toonMap(facadeTexture(base, dark, light, index + 40, 3)), -4.12, 8.4, 0);
+  const front = mesh(new THREE.PlaneGeometry(30, 6.6), facade(base, dark, light, 4, 9), -4.02, 3.3, 0);
+  front.rotation.y = -Math.PI / 2;
+  b1.add(front);
+  const upper = mesh(new THREE.PlaneGeometry(9, 3.2), facade(base, dark, light, 40, 3), -4.12, 8.4, 0);
   upper.rotation.y = -Math.PI / 2;
   b1.add(upper);
   put(b1, -44, 15.2, PT);
 
-  const boardTex = nameboardTexture(en, ur);
+  const boardTex = nameboardTexture(en, ur, board);
   const boardM = new THREE.MeshBasicMaterial({ map: boardTex });
 
   // canopy

@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
-import { stations, KIND_LABEL, CHECK_LABEL, daysBetween, type Check } from '../data/line';
+import { stations, KIND_LABEL, CHECK_LABEL, gapText, type Check } from '../data/line';
+import { eraById } from '../data/eras';
+import { contradictions, markShows, MARK_SENTENCE, nodesAt } from '../data/mind';
 
 const CHECK: Record<Check, string> = {
   P: '<circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="2"/>',
@@ -19,16 +21,26 @@ const checks = Object.keys(CHECK_LABEL) as Check[];
   <main>
     <h1>Timetable</h1>
     <p class="lede">
-      The same record as the moving line, in the same order. The train travels back in time, so the newest station is first. {stations.length} stations are open.
+      The same record as the moving line, in order of date. The oldest station is first. The line opens on 14 August 1947: the stations before that date are the colonial section. {stations.length} stations are open.
+      This is a test build: each era has two to four stations, and no statement is print-checked.
     </p>
 
     <ol class="rows">
       {
         stations.map((st, i) => (
+          <>
+          {(i === 0 || stations[i - 1].era !== st.era) && (
+            <li class="era-row">
+              <p class="era-years">{eraById(st.era).years}</p>
+              <p class="era-name">{eraById(st.era).title}</p>
+              <p class="era-look">Look: {eraById(st.era).look}. Locomotive: {eraById(st.era).loco}.</p>
+            </li>
+          )}
           <li class="row" data-kind={st.kind} id={st.id}>
             <div class="when">
-              <time datetime={st.iso}>{st.date}</time>
-              {i > 0 && <span class="gap">{daysBetween(stations[i - 1], st) === 1 ? "1 day" : `${daysBetween(stations[i - 1], st)} days`} earlier</span>}
+              <time datetime={st.yearOnly ? st.iso.slice(0, 4) : st.iso}>{st.date}</time>
+              {i > 0 && <span class="gap">{gapText(st, stations[i - 1])} later</span>}
+              <a class="deep" href={`${import.meta.env.BASE_URL}#${st.id}/zoom`}>{nodesAt(st.id).length} details on the line</a>
             </div>
             <div class="what">
               <h2>{st.title}</h2>
@@ -56,9 +68,39 @@ const checks = Object.keys(CHECK_LABEL) as Check[];
               </ul>
             </div>
           </li>
+          </>
         ))
       }
     </ol>
+
+    <section class="marks">
+      <h2>Contradiction marks</h2>
+      <p class="lede">
+        A mark has two records of one person, one party or one institution. It shows when an official source supports each record. The same test applies to each subject. The marks below are test data: each name and each record is invented.
+      </p>
+      {
+        contradictions.map((c) => (
+          <div class="mark" data-shows={String(markShows(c))}>
+            <p class="mark-who">{c.subject}</p>
+            <div class="mark-pair">
+              <div class="mark-rec">
+                <span class="mark-tag">Record A</span>
+                <p class="mark-date">{c.a.date}</p>
+                <p>{c.a.text}</p>
+                <p class="mark-src">Source: {c.a.source}. {CHECK_LABEL[c.a.check]}.</p>
+              </div>
+              <div class="mark-rec">
+                <span class="mark-tag">Record B</span>
+                <p class="mark-date">{c.b.date}</p>
+                <p>{c.b.text}</p>
+                <p class="mark-src">Source: {c.b.source}. {CHECK_LABEL[c.b.check]}.</p>
+              </div>
+            </div>
+            <p class="mark-say">{markShows(c) ? MARK_SENTENCE : 'This mark is held. One record has no official source.'}</p>
+          </div>
+        ))
+      }
+    </section>
 
     <section class="legend">
       <h2>Marks</h2>
@@ -139,6 +181,105 @@ const checks = Object.keys(CHECK_LABEL) as Check[];
   }
   .row[data-kind='office'] {
     --k: var(--sepia);
+  }
+  .row[data-kind='event'] {
+    --k: var(--green);
+  }
+  .era-row {
+    padding: 2.2rem 0 1rem;
+    border-bottom: 4px solid var(--ink);
+  }
+  .era-row:first-child {
+    padding-top: 1.2rem;
+  }
+  .era-years {
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
+  .era-name {
+    margin-top: 0.2rem;
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.2;
+  }
+  .era-look {
+    margin-top: 0.3rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--ink-soft);
+  }
+  .deep {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+  .marks {
+    margin-top: 3.4rem;
+  }
+  .marks h2 {
+    font-size: 1.75rem;
+    font-weight: 850;
+    font-stretch: 116%;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+  .mark {
+    margin-top: 1.4rem;
+    padding: 1.1rem;
+    box-shadow: inset 0 0 0 3px var(--ink);
+  }
+  .mark[data-shows='false'] {
+    box-shadow: inset 0 0 0 2px var(--ink-soft);
+    color: var(--ink-soft);
+  }
+  .mark-who {
+    font-size: 1.3125rem;
+    font-weight: 780;
+  }
+  .mark-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+    margin-top: 0.8rem;
+  }
+  .mark-rec {
+    padding: 0.8rem 0.9rem;
+    background: var(--paper-shade);
+  }
+  .mark-tag {
+    display: inline-block;
+    padding: 0 0.5em;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .mark-date {
+    margin-top: 0.5rem;
+    font-family: var(--f-num);
+    font-weight: 640;
+  }
+  .mark-src {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+  .mark-say {
+    margin-top: 0.9rem;
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.25;
+  }
+  @media (max-width: 640px) {
+    .mark-pair {
+      grid-template-columns: 1fr;
+    }
   }
   .when time {
     display: block;

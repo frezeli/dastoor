@@ -1,36 +1,77 @@
 ---
 import Base from '../layouts/Base.astro';
-import { stations, KIND_LABEL, CHECK_LABEL, type Kind, type Check } from '../data/line';
+import { stations, KIND_LABEL, PRELUDE, type Kind } from '../data/line';
+import { eras } from '../data/eras';
+import { nodesAt, marksAt, markShows } from '../data/mind';
 
 const MARK: Record<Kind, string> = {
   instrument: '<rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="6" width="4" height="4" fill="currentColor"/>',
   court: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/>',
   office: '<path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 5.6 10.4 8 8 10.4 5.6 8Z" fill="currentColor"/>',
-};
-const CHECK: Record<Check, string> = {
-  P: '<circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="2"/>',
-  S: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>',
-  U: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.6 2.2"/>',
+  event: '<path d="M8 2 14.6 14H1.4Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="10.6" r="1.7" fill="currentColor"/>',
 };
 const short = (d: string) => d.replace(/(\d+) (\w{3})\w* (\d+)/, '$1 $2 $3');
-const first = stations[0];
+// The line opens at 14 August 1947. The stations before it are the colonial section: the scroll does not reach them.
+const first = stations[PRELUDE];
 const last = stations[stations.length - 1];
-const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
+const N = stations.length;
+/** Stations on the line. */
+const M = N - PRELUDE;
+const SCREENS = (M - 1 + 0.7) * 135 + 100;
+const firstOf = (era: number) => stations.findIndex((s) => s.era === era);
+/** Position of a station on the route line: 0 at the first station of the line, 1 at the last. */
+const at = (i: number) => (i - PRELUDE) / (M - 1);
+const LEVELS = ['Line', 'Station', 'Links', 'Paper'];
 ---
 
-<Base title="Dastoor. The constitutional history of Pakistan, as a railway line" description="Travel back along the constitutional history of Pakistan. Each station is one dated event with its sources.">
+<Base title="Dastoor. The constitutional history of Pakistan, as a railway line" description="Travel along the constitutional history of Pakistan, from 1947 to 2025. Each station is one dated event with its sources.">
   <canvas id="scene" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
+
+  <!-- The frame of each medium. Only the frame of the current era shows. -->
+  <div class="chrome" aria-hidden="true">
+    <div class="c8"><span class="live"><i></i>LIVE <span lang="ur" dir="rtl">براہِ راست</span></span></div>
+    <div class="c7"><span class="bug">DASTOOR TV</span><span class="clock">8:00 PM <span lang="ur" dir="rtl">رات ۸ بجے</span></span></div>
+    <div class="c6">
+      <div class="ticker">
+        <span class="tick-label" lang="ur" dir="rtl">تازہ ترین</span>
+        <div class="tick-run"><span data-ticker></span></div>
+      </div>
+    </div>
+    <div class="c5"><span class="osd" data-osd>PLAY ▶</span><span class="osd count" data-count>0:00:00</span></div>
+    <div class="c3"></div>
+    <div class="c0"><span>N</span></div>
+    <div class="wait"><span lang="ur" dir="rtl">انتظار فرمائیے</span><small>PLEASE WAIT</small></div>
+  </div>
 
   <header class="bar">
     <a class="bar-mark" href={import.meta.env.BASE_URL} aria-label="Dastoor, start of the line">Dastoor</a>
     <a class="board-btn" href={`${import.meta.env.BASE_URL}list`}>Timetable</a>
   </header>
 
+  <nav class="zoomui" aria-label="Zoom level">
+    <button class="zbtn" data-zoom-out aria-label="Zoom out">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 8h12" fill="none" stroke="currentColor" stroke-width="2.4"></path></svg>
+    </button>
+    <ol>
+      {
+        LEVELS.map((name, i) => (
+          <li data-l={i + 1}>
+            <span class="znum">{i + 1}</span>
+            <span class="zname">{name}</span>
+          </li>
+        ))
+      }
+    </ol>
+    <button class="zbtn" data-zoom-in aria-label="Zoom in">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 8h12M8 2v12" fill="none" stroke="currentColor" stroke-width="2.4"></path></svg>
+    </button>
+  </nav>
+
   <main>
     <div class="intro">
       <h1>Dastoor <span lang="ur" dir="rtl">دستور</span></h1>
-      <p>The constitutional history of Pakistan, on one railway line. This train travels back in time.</p>
+      <p>The constitutional history of Pakistan, on one railway line. The train leaves on {first.date}.</p>
     </div>
 
     <p class="cue" aria-hidden="true">
@@ -39,73 +80,99 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     </p>
 
     {
-      stations.map((st, i) => (
-        <article class="cap" data-i={i} data-kind={st.kind} inert>
-          <div class="slip">
-            <p class="cap-date">
-              <time datetime={st.iso}>{st.date}</time>
-            </p>
-            <h2>{st.title}</h2>
-            <p class="cap-meta">
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" set:html={MARK[st.kind]} />
-              {KIND_LABEL[st.kind]}. {st.body}
-            </p>
-            <p class="cap-sum">{st.summary}</p>
-            <div class="cap-actions">
-              <button class="board-btn" data-open={i}>
-                Open the record
-              </button>
-              {i < stations.length - 1 ? (
-                <button class="next" data-go={i + 1}>
-                  Next: {short(stations[i + 1].date)}
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                    <path d="M8 1v12M3 8.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" />
-                  </svg>
+      stations.map((st, i) => {
+        const marks = marksAt(st.id).filter(markShows).length;
+        return (
+          <article class="cap" data-i={i} data-kind={st.kind} inert>
+            <div class="slip">
+              <p class="cap-date">
+                <time datetime={st.yearOnly ? st.iso.slice(0, 4) : st.iso}>{st.date}</time>
+              </p>
+              <h2>{st.title}</h2>
+              <p class="cap-meta">
+                <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" set:html={MARK[st.kind]} />
+                {KIND_LABEL[st.kind]}. {st.body}
+              </p>
+              <p class="cap-sum">{st.summary}</p>
+              <p class="cap-depth">
+                {nodesAt(st.id).length} details{marks > 0 && <span class="cap-marks">{marks === 1 ? '1 contradiction mark' : `${marks} contradiction marks`}</span>}
+              </p>
+              <div class="cap-actions">
+                <button class="board-btn" data-zoom-in>
+                  Zoom in
                 </button>
-              ) : (
-                <button class="next" data-go-end>
-                  Past this station
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                    <path d="M8 1v12M3 8.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" />
-                  </svg>
+                <button class="next" data-open={i}>
+                  Record
                 </button>
-              )}
+                {i > 0 && i < PRELUDE && (
+                  <button class="next" data-go={i - 1}>
+                    Earlier: {short(stations[i - 1].date)}
+                  </button>
+                )}
+                {i < N - 1 ? (
+                  <button class="next" data-go={i + 1}>
+                    Next: {short(stations[i + 1].date)}
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                      <path d="M8 1v12M3 8.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button class="next" data-go-end>
+                    Past this station
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                      <path d="M8 1v12M3 8.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        </article>
-      ))
+          </article>
+        );
+      })
     }
 
     <div class="travel" aria-hidden="true">
-      <p class="travel-days"><span data-days>1 day</span> earlier</p>
+      <p class="travel-days"><span data-days>1 day</span> <span data-dirword>later</span></p>
       <p class="travel-to">Next station: <span data-to></span></p>
     </div>
 
-    <nav class="route" aria-label="Stations on this part of the line">
+    <!-- The title card of an era. It shows when the train crosses into the era. -->
+    <div class="era-card" aria-live="polite">
+      <p class="era-years" data-era-years></p>
+      <p class="era-title" data-era-title></p>
+      <p class="era-look"><span data-era-look></span> · <span data-era-loco></span></p>
+    </div>
+
+    <nav class="route" aria-label="Eras of the line">
       <ol>
         {
-          stations.map((st, i) => (
-            <li>
-              <button data-go={i} aria-label={`Go to ${st.date}: ${st.title}`}>
+          eras.filter((e) => e.id > 0).map((e) => (
+            <li data-era={e.id} style={`--at:${at(firstOf(e.id))}`}>
+              <button data-go={firstOf(e.id)} aria-label={`Go to ${e.years}: ${e.title}`}>
                 <span class="stop" />
-                <span class="stop-label">{short(st.date)}</span>
+                <span class="stop-label">{e.years}</span>
               </button>
             </li>
           ))
         }
       </ol>
+      <div class="ticks" aria-hidden="true">
+        {stations.slice(PRELUDE).map((_, i) => <i style={`--at:${i / (M - 1)}`} />)}
+      </div>
+      <!-- The colonial section, before the line opens. It shows when the train goes back from the first station. -->
+      <span class="route-stub" aria-hidden="true"><span>To 1947</span></span>
       <span class="route-train" aria-hidden="true"></span>
     </nav>
 
     <div class="end" inert>
       <div class="slip">
-        <h2>The line continues to 14 August 1947.</h2>
+        <h2>The line ends here in this test build.</h2>
         <p>
-          This part of the track is not built yet. {stations.length} stations are open, from {first.date} back to {last.date}.
+          {M} stations are open, from {first.date} to {last.date}. Each era has two to four stations as test content.
         </p>
         <div class="cap-actions">
           <a class="board-btn" href={`${import.meta.env.BASE_URL}list`}>Read the timetable</a>
-          <button class="next" data-go="0">Return to the first station</button>
+          <button class="next" data-go={PRELUDE}>Return to the first station</button>
         </div>
       </div>
     </div>
@@ -123,112 +190,157 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     <div class="journey" style={`height:${SCREENS}svh`}></div>
   </main>
 
-  <aside class="rec" aria-label="Record" inert>
-    <button class="rec-close" aria-label="Close the record">
-      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2 2l12 12M14 2 2 14" fill="none" stroke="currentColor" stroke-width="2.2"></path></svg>
-    </button>
-    {
-      stations.map((st, i) => (
-        <article class="sheet" data-i={i} data-kind={st.kind} hidden>
-          <svg class="postmark" viewBox="0 0 220 140" width="220" height="140" aria-hidden="true">
-            <defs>
-              <path id={`pm-top-${i}`} d="M17 70a53 53 0 0 1 106 0" />
-              <path id={`pm-bot-${i}`} d="M11 70a59 59 0 0 0 118 0" />
-              <filter id={`pm-ink-${i}`} x="-4%" y="-4%" width="108%" height="108%">
-                <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={i * 7 + 3} result="fine" />
-                <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed={i * 5 + 11} result="coarse" />
-                <feComposite in="fine" in2="coarse" operator="arithmetic" k1="0" k2="0.5" k3="0.9" k4="0" result="mix" />
-                <feColorMatrix in="mix" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 8 -4.3" result="mask" />
-                <feComposite in="SourceGraphic" in2="mask" operator="in" />
-              </filter>
-            </defs>
-            <g fill="none" stroke="currentColor" filter={`url(#pm-ink-${i})`}>
-              <circle cx="70" cy="70" r="66" stroke-width="3" />
-              <circle cx="70" cy="70" r="42" stroke-width="2" />
-              <path d="M140 38q10-9 20 0t20 0 20 0 20 0M140 59q10-9 20 0t20 0 20 0 20 0M140 80q10-9 20 0t20 0 20 0 20 0M140 101q10-9 20 0t20 0 20 0 20 0" stroke-width="3" />
-            </g>
-            <g fill="currentColor" font-family="Archivo Variable, sans-serif" font-weight="800" text-anchor="middle">
-              <text font-size="14" letter-spacing="3">
-                <textPath href={`#pm-top-${i}`} startOffset="50%">
-                  DASTOOR
-                </textPath>
-              </text>
-              <text font-size="11.5" letter-spacing="2.2">
-                <textPath href={`#pm-bot-${i}`} startOffset="50%">
-                  DRAFT RECORD
-                </textPath>
-              </text>
-              <text x="70" y="66" font-size="19">
-                {st.board.split(' ').slice(0, 2).join(' ')}
-              </text>
-              <text x="70" y="87" font-size="19">
-                {st.board.split(' ')[2]}
-              </text>
-            </g>
-          </svg>
+  <!-- Zoom level 2: the details of one station, as blips in the scene. -->
+  <section class="blips" aria-label="Details at this station" inert>
+    <div class="blip-field"></div>
+    <aside class="panel blip-panel">
+      <p class="panel-kicker" data-blip-date></p>
+      <h2 data-blip-title></h2>
+      <div class="chips" role="group" aria-label="Subject"></div>
+      <ul class="blip-list"></ul>
+    </aside>
+  </section>
 
-          <header class="sheet-head">
-            <p class="sheet-date">
-              <time datetime={st.iso}>{st.date}</time>
-            </p>
-            <h2>{st.title}</h2>
-            <p class="sheet-meta">
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" set:html={MARK[st.kind]} />
-              {KIND_LABEL[st.kind]}. {st.body}
-            </p>
-            {st.cites.length > 0 && <p class="sheet-cites">{st.cites.join(' · ')}</p>}
-            <p class="sheet-sum">{st.summary}</p>
-          </header>
+  <!-- Zoom level 3: one detail and the details that it links to. -->
+  <section class="graph" aria-label="Linked details" inert>
+    <svg class="graph-lines" aria-hidden="true"></svg>
+    <div class="graph-nodes"></div>
+    <aside class="panel node-card"></aside>
+  </section>
 
-          {st.votes && (
-            <section class="votes">
-              <h3>Votes</h3>
-              <ul>
-                {st.votes.map((v) => (
-                  <li>
-                    <span class="dots" aria-hidden="true">
-                      {Array.from({ length: v.n }).map(() => (
-                        <i />
-                      ))}
-                    </span>
-                    <span class="vote-n">{v.n}</span>
-                    <span class="vote-label">{v.label}</span>
-                  </li>
-                ))}
-              </ul>
-              {st.voteNote && <p class="note">{st.voteNote}</p>}
-            </section>
-          )}
+  <!-- Zoom level 4: the full paper of one detail. The paper is plain in each era. -->
+  <section class="paper" aria-label="Paper" inert>
+    <div class="paper-bar">
+      <button class="board-btn" data-zoom-out>Zoom out</button>
+      <p class="paper-crumb" data-crumb></p>
+    </div>
+    <article class="sheet"></article>
+  </section>
 
-          <section class="claims">
-            <h3>Record</h3>
-            <ul>
-              {st.claims.map((c) => (
-                <li>
-                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" set:html={CHECK[c.check]} />
-                  <p>
-                    {c.text}
-                    <span class="check">{CHECK_LABEL[c.check]}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <footer class="sheet-foot">
-            <p>
-              <strong>Status: draft.</strong> The print check is open for each statement. This is not an official record, and it is not legal advice.
-            </p>
-          </footer>
-        </article>
-      ))
-    }
-  </aside>
+  <p class="testtag">Test build. The content is not verified.</p>
 
   <noscript>
     <p class="noscript">This page needs scripts for the moving line. <a href={`${import.meta.env.BASE_URL}list`}>Read the same record as a timetable.</a></p>
   </noscript>
 </Base>
+
+<style is:global>
+  /* One theme for each era: the plate colours of its medium. Era 1 has the base colours. */
+  html[data-era='8'] {
+    --paper: #ffffff;
+    --paper-shade: #eceff3;
+    --ink: #101418;
+    --ink-soft: #4a545e;
+    --carmine: #c8102e;
+    --ultra: #0b57d0;
+    --sepia: #7a4b00;
+    --green: #0b6b3a;
+    --board: #101418;
+    --board-text: #ffffff;
+    --line: #ff3b30;
+  }
+  html[data-era='7'] {
+    --paper: #0c2a66;
+    --paper-shade: #17398a;
+    --ink: #ffffff;
+    --ink-soft: #d5def5;
+    --carmine: #ffd23f;
+    --ultra: #9fd0ff;
+    --sepia: #ffc9a8;
+    --green: #9ff0c0;
+    --board: #b3121f;
+    --board-text: #ffffff;
+    --line: #ffd23f;
+  }
+  html[data-era='6'] {
+    --paper: #14181d;
+    --paper-shade: #232b34;
+    --ink: #f2f5f7;
+    --ink-soft: #b8c2cc;
+    --carmine: #ffb000;
+    --ultra: #58c7ff;
+    --sepia: #ffd08a;
+    --green: #7fe0a0;
+    --board: #ffb000;
+    --board-text: #14181d;
+    --line: #ffb000;
+  }
+  html[data-era='5'] {
+    --paper: #0a0a0c;
+    --paper-shade: #1d1d22;
+    --ink: #f5f5f5;
+    --ink-soft: #c9c9c9;
+    --carmine: #ff6b81;
+    --ultra: #5ce1e6;
+    --sepia: #ffe66d;
+    --green: #7cfc9a;
+    --board: #f5f5f5;
+    --board-text: #0a0a0c;
+    --line: #5ce1e6;
+  }
+  /* The Zia period has no colour. */
+  html[data-era='4'] {
+    --paper: #ececea;
+    --paper-shade: #d9d9d6;
+    --ink: #0d0d0d;
+    --ink-soft: #3a3a3a;
+    --carmine: #0d0d0d;
+    --ultra: #0d0d0d;
+    --sepia: #0d0d0d;
+    --green: #0d0d0d;
+    --board: #0d0d0d;
+    --board-text: #ececea;
+    --line: #0d0d0d;
+  }
+  html[data-era='3'] {
+    --paper: #f6e7b8;
+    --paper-shade: #ead394;
+    --ink: #2a1410;
+    --ink-soft: #5a3526;
+    --carmine: #b3201c;
+    --ultra: #1f4f8f;
+    --sepia: #6b3d12;
+    --green: #1f6b3a;
+    --board: #b3201c;
+    --board-text: #f9edc6;
+    --line: #b3201c;
+  }
+  /* Colour film of the 1960s: the curtain of a cinema, cream letters, a gold board. */
+  html[data-era='2'] {
+    --paper: #43121c;
+    --paper-shade: #5a1c28;
+    --ink: #f8ecd4;
+    --ink-soft: #e6d2b4;
+    --carmine: #ffc857;
+    --ultra: #a8dcea;
+    --sepia: #ffb59a;
+    --green: #b9e6a4;
+    --board: #f2c14e;
+    --board-text: #2a0d12;
+    --line: #f2c14e;
+  }
+  /* Under the Crown: survey paper, black-brown ink, imperial red. */
+  html[data-era='0'] {
+    --paper: #efe6cf;
+    --paper-shade: #e0d4b6;
+    --ink: #2b201a;
+    --ink-soft: #55443a;
+    --carmine: #a3161f;
+    --ultra: #26486a;
+    --sepia: #5d3b2c;
+    --green: #33563a;
+    --board: #8c1620;
+    --board-text: #f6ecd2;
+    --line: #a3161f;
+  }
+  html {
+    /* The pull at the top of the page moves the train back. It must not reload the page. */
+    overscroll-behavior-y: none;
+  }
+  html {
+    --line: var(--carmine);
+  }
+</style>
 
 <style>
   #scene {
@@ -244,20 +356,216 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     opacity: 1;
   }
 
-  /* paper tooth over the whole picture */
+  /* paper tooth over the picture, in the painted eras only */
   .grain {
     position: fixed;
     inset: 0;
     pointer-events: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .29 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E");
     mix-blend-mode: multiply;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  :global(html:is([data-era='0'], [data-era='1'], [data-era='3'])) .grain {
     opacity: 0.4;
+  }
+
+  /* ---- the frame of each medium ---- */
+  .chrome {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    font-size: 0.875rem;
+  }
+  .chrome > div {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  :global(html[data-era='8']:not(.zoomed)) .c8,
+  :global(html[data-era='7']:not(.zoomed)) .c7,
+  :global(html[data-era='6']:not(.zoomed)) .c6,
+  :global(html[data-era='5']:not(.zoomed)) .c5,
+  :global(html[data-era='3']) .c3,
+  :global(html[data-era='0']) .c0 {
+    opacity: 1;
+  }
+  .chrome [lang='ur'] {
+    line-height: 1.6;
+  }
+  .live {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--pad) + 62px);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.1em 0.75em;
+    border-radius: 6px;
+    background: #e5202e;
+    color: #fff;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+  .live i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #fff;
+    animation: blink 1.6s steps(2, jump-none) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  .bug {
+    position: absolute;
+    right: calc(var(--pad) + 2.4vw);
+    top: 19%;
+    padding: 0.3em 0.7em;
+    background: #b3121f;
+    color: #fff;
+    font-weight: 850;
+    font-stretch: 116%;
+    letter-spacing: 0.08em;
+  }
+  .clock {
+    position: absolute;
+    left: 2.6%;
+    bottom: 5.6%;
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    padding: 0.15em 0.8em;
+    background: #ffd23f;
+    color: #0c2a66;
+    font-weight: 850;
+  }
+  .ticker {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2.5rem;
+    display: flex;
+    align-items: stretch;
+    background: #101418;
+    color: #f2f5f7;
+    font-weight: 650;
+  }
+  .tick-label {
+    display: grid;
+    place-items: center;
+    padding: 0 1em;
+    background: #ffb000;
+    color: #101418;
+    font-weight: 700;
+  }
+  .tick-run {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .tick-run span {
+    padding-left: 100%;
+    animation: ticker 46s linear infinite;
+  }
+  @keyframes ticker {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  .osd {
+    position: absolute;
+    left: calc(var(--pad) + 6px);
+    top: calc(var(--pad) + 64px);
+    color: #f5f5f5;
+    font-size: 1.3125rem;
+    font-weight: 800;
+    font-stretch: 125%;
+    letter-spacing: 0.08em;
+    text-shadow:
+      2px 0 0 rgb(255 0 80 / 0.55),
+      -2px 0 0 rgb(0 220 255 / 0.55);
+  }
+  .osd.count {
+    left: auto;
+    right: calc(var(--pad) + 60px);
+    font-variant-numeric: tabular-nums;
+  }
+  /* the painted border of a hoarding */
+  .c3 {
+    box-shadow:
+      inset 0 0 0 10px #b3201c,
+      inset 0 0 0 15px #f0c64a,
+      inset 0 0 0 18px #2a1410;
+  }
+  /* the neat line of a survey sheet, with a north point */
+  .c0 {
+    box-shadow:
+      inset 0 0 0 12px #efe6cf,
+      inset 0 0 0 14px #2b201a,
+      inset 0 0 0 18px #efe6cf,
+      inset 0 0 0 20px #a3161f;
+  }
+  .c0 span {
+    position: absolute;
+    right: 44px;
+    top: 42%;
+    width: 2rem;
+    padding-top: 2.6rem;
+    text-align: center;
+    font-family: var(--f-num);
+    font-weight: 640;
+    color: #3a2c22;
+    background: linear-gradient(#3a2c22, #3a2c22) 50% 0 / 2px 2.4rem no-repeat;
+  }
+  .c0 span::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    border: 7px solid transparent;
+    border-bottom: 14px solid #3a2c22;
+    border-top: 0;
+    transform: translateX(-50%);
+  }
+  /* The wait card of the television station. It shows at a takeover in the video tape era. */
+  .chrome .wait {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.4rem;
+    background: repeating-linear-gradient(90deg, #c8c8c8 0 14.3%, #c8c832 0 28.6%, #32c8c8 0 42.9%, #32c832 0 57.2%, #c832c8 0 71.5%, #c83232 0 85.8%, #3232c8 0);
+    transition-duration: 0.12s;
+  }
+  .wait span {
+    padding: 0.2em 0.9em 0.5em;
+    background: #0a0a0c;
+    color: #f5f5f5;
+    font-size: clamp(1.75rem, 5vw, 3.4rem);
+    line-height: 1.9;
+  }
+  .wait small {
+    padding: 0.2em 0.9em;
+    background: #0a0a0c;
+    color: #f5f5f5;
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+  }
+  :global(html.wait) .chrome .wait {
+    opacity: 1;
   }
 
   .bar {
     position: fixed;
     inset: 0 0 auto 0;
-    z-index: 5;
+    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -271,12 +579,12 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     font-family: var(--f-script);
     font-size: 1.75rem;
     line-height: 1.3;
-    color: #fbf6e6;
+    color: var(--mark, #fbf6e6);
     text-decoration: none;
     /* painted letters: a dark edge and a hard shade, as on the 1945 cover */
-    -webkit-text-stroke: 2px var(--shade);
+    -webkit-text-stroke: 2px var(--mark-edge, var(--shade));
     paint-order: stroke fill;
-    text-shadow: 1.5px 2px 0 var(--shade);
+    text-shadow: 1.5px 2px 0 var(--mark-edge, var(--shade));
     opacity: 0;
     transform: translateY(-8px);
     transition:
@@ -287,18 +595,98 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     opacity: 1;
     transform: none;
   }
+  /* On the pale paper of eras 0 and 4 the name has dark letters and a pale edge. */
+  :global(html[data-era='4']) .bar-mark {
+    --mark: #0d0d0d;
+    --mark-edge: #f2f2f0;
+  }
+  :global(html[data-era='0']) .bar-mark {
+    --mark: #8c1620;
+    --mark-edge: #f6ecd2;
+  }
+  /* The painted name does not read on the plain paper of level 4. */
+  :global(html[data-level='4']) .bar-mark {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* ---- zoom rail: the four levels ---- */
+  .zoomui {
+    position: fixed;
+    z-index: 11;
+    left: 50%;
+    top: var(--pad);
+    transform: translateX(-50%);
+    display: flex;
+    align-items: stretch;
+    background: var(--board);
+    color: var(--board-text);
+    box-shadow: 0 6px 16px rgb(20 14 8 / 0.28);
+    transition:
+      background-color 0.4s,
+      color 0.4s;
+  }
+  .zoomui ol {
+    display: flex;
+    align-items: stretch;
+  }
+  .zoomui li {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0 0.8em;
+    font-size: 0.875rem;
+    font-weight: 700;
+    font-stretch: 108%;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    transition: opacity 0.3s;
+  }
+  .znum {
+    display: grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+    font-variant-numeric: tabular-nums;
+  }
+  .zoomui li.on {
+    opacity: 1;
+  }
+  .zoomui li.on .znum {
+    background: var(--board-text);
+    color: var(--board);
+  }
+  .zbtn {
+    width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    transition:
+      opacity 0.2s,
+      transform 0.2s var(--ease-out);
+  }
+  .zbtn:active {
+    transform: scale(0.9);
+  }
+  .zbtn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
 
   .intro {
     position: fixed;
     z-index: 3;
     left: var(--pad);
-    top: clamp(56px, 7vh, 84px);
+    top: clamp(64px, 9vh, 96px);
     max-width: min(33rem, 86vw);
     transition:
       opacity 0.5s,
       transform 0.7s var(--ease-out);
   }
-  :global(html.moved) .intro {
+  :global(html:is(.moved, .zoomed)) .intro {
     opacity: 0;
     transform: translateY(-28px);
     pointer-events: none;
@@ -328,6 +716,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     max-width: 17.5rem;
     padding: 0.55rem 0.8rem 0.6rem;
     background: var(--paper);
+    color: var(--ink);
     font-size: 0.875rem;
     font-weight: 560;
     line-height: 1.38;
@@ -347,6 +736,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     gap: 0.6em;
     padding: 0.5em 0.9em;
     background: var(--paper);
+    color: var(--ink);
     font-size: 0.875rem;
     font-weight: 700;
     font-stretch: 112%;
@@ -357,7 +747,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
   .cue svg {
     animation: nudge 1.8s var(--ease-out) infinite;
   }
-  :global(html.moved) .cue {
+  :global(html:is(.moved, .zoomed)) .cue {
     opacity: 0;
   }
   @keyframes nudge {
@@ -370,14 +760,71 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     }
   }
 
-  /* a slip of paper with a perforated edge at the top and the bottom */
+  /* The plate that holds text. Era 1: a slip of paper with a perforated edge. Each other era has its own plate. */
   .slip {
     --r: 5px;
     background: var(--paper);
+    color: var(--ink);
     padding: 1.6rem 1.5rem 1.5rem;
+    transition:
+      background-color 0.4s,
+      color 0.4s;
+  }
+  :global(html:is([data-era='1'], :not([data-era]))) .slip {
     mask:
       radial-gradient(var(--r) at 50% 0, #0000 96%, #000) 50% 0 / calc(var(--r) * 3.4) 51% repeat-x,
       radial-gradient(var(--r) at 50% 100%, #0000 96%, #000) 50% 100% / calc(var(--r) * 3.4) 51% repeat-x;
+  }
+  :global(html[data-era='8']) .slip {
+    border-radius: 18px;
+  }
+  :global(html[data-era='7']) .slip {
+    border-left: 10px solid var(--board);
+    box-shadow: inset 0 -5px 0 var(--carmine);
+  }
+  :global(html[data-era='6']) .slip {
+    border-top: 5px solid var(--carmine);
+  }
+  :global(html[data-era='5']) .slip {
+    outline: 2px solid var(--ink);
+    outline-offset: -8px;
+  }
+  :global(html[data-era='4']) .slip {
+    border-top: 6px double var(--ink);
+    border-bottom: 2px solid var(--ink);
+  }
+  :global(html[data-era='3']) .slip {
+    border: 5px solid var(--carmine);
+    box-shadow: inset 0 0 0 3px #f0c64a;
+  }
+  :global(html[data-era='2']) .slip {
+    outline: 1px solid var(--ink);
+    outline-offset: -9px;
+  }
+  :global(html[data-era='0']) .slip {
+    border: 4px double var(--ink);
+    box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--carmine);
+  }
+  /* The head of a notice under the Crown: a crown and one line, in imperial red. */
+  :global(html[data-era='0']) .cap .slip::before {
+    content: 'Under the Crown';
+    display: block;
+    margin: -0.5rem 0 0.75rem;
+    padding: 1.9rem 0 0.4rem;
+    border-bottom: 1px solid var(--carmine);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'%3E%3Cg fill='%23a3161f'%3E%3Cpath d='M22.5 0h3v9h-3zM19.5 3h9v3h-9z'/%3E%3Ccircle cx='24' cy='11.5' r='3'/%3E%3Cpath d='M6 30C2 18 12 12 24 14 36 12 46 18 42 30h-5c2-8-4-12-11.500-11v11h-3V19C15 18 9 22 11 30z'/%3E%3Cpath d='M6 30h36v6H6zM8 37h32v2.500H8z'/%3E%3C/g%3E%3C/svg%3E") 50% 0 / auto 1.7rem no-repeat;
+    color: var(--carmine);
+    font-family: var(--f-num);
+    font-size: 0.875rem;
+    font-weight: 640;
+    letter-spacing: 0.2em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  :global(html:is([data-era='0'], [data-era='2'], [data-era='4'])) :is(.cap h2, .end h2, .era-title) {
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-stretch: 100%;
   }
 
   .fallback {
@@ -401,7 +848,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
   :global(html.noscene) .fallback {
     display: block;
   }
-  :global(html.noscene) :is(.cap, .end, .route, .cue, .travel, .journey) {
+  :global(html.noscene) :is(.cap, .end, .route, .cue, .travel, .journey, .zoomui, .chrome) {
     display: none;
   }
 
@@ -421,20 +868,27 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
       opacity 0.3s,
       transform 0.55s var(--ease-out);
   }
+  /* The news ticker has the lowest part of the screen in era 6. */
+  :global(html[data-era='6']) :is(.cap, .end, .travel) {
+    bottom: calc(var(--pad) + 2.5rem);
+  }
   .cap.on,
   .end.on {
     opacity: 1;
     transform: none;
     pointer-events: auto;
   }
-  .cap[data-kind='instrument'] {
+  :global(:is(.cap, .sheet, .blip-list li, .gnode, .panel)[data-kind='instrument']) {
     --k: var(--carmine);
   }
-  .cap[data-kind='court'] {
+  :global(:is(.cap, .sheet, .blip-list li, .gnode, .panel)[data-kind='court']) {
     --k: var(--ultra);
   }
-  .cap[data-kind='office'] {
+  :global(:is(.cap, .sheet, .blip-list li, .gnode, .panel)[data-kind='office']) {
     --k: var(--sepia);
+  }
+  :global(:is(.cap, .sheet, .blip-list li, .gnode, .panel)[data-kind='event']) {
+    --k: var(--green);
   }
   .cap-date {
     font-family: var(--f-num);
@@ -453,8 +907,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     line-height: 1.2;
     text-wrap: balance;
   }
-  .cap-meta,
-  .sheet-meta {
+  .cap-meta {
     display: flex;
     align-items: center;
     gap: 0.5em;
@@ -463,8 +916,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     font-weight: 650;
     color: var(--k);
   }
-  .cap-meta svg,
-  .sheet-meta svg {
+  .cap-meta svg {
     flex: none;
   }
   .cap-sum,
@@ -474,12 +926,25 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     color: var(--ink-soft);
     text-wrap: pretty;
   }
+  .cap-depth {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    margin-top: 0.6rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  .cap-marks {
+    padding: 0 0.5em;
+    background: var(--ink);
+    color: var(--paper);
+  }
   .cap-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem 1.1rem;
-    margin-top: 1.1rem;
+    margin-top: 0.9rem;
   }
   .next {
     display: inline-flex;
@@ -534,36 +999,88 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     opacity: 0.86;
   }
 
-  /* route line: a railway map line with eight stops */
+  /* ---- era title card ---- */
+  .era-card {
+    position: fixed;
+    z-index: 5;
+    left: 50%;
+    top: 50%;
+    width: min(34rem, calc(100vw - 2 * var(--pad)));
+    padding: 1.6rem 1.8rem 1.5rem;
+    background: var(--board);
+    color: var(--board-text);
+    box-shadow:
+      inset 0 0 0 4px var(--board),
+      inset 0 0 0 6px var(--board-text),
+      0 18px 40px rgb(20 14 8 / 0.4);
+    text-align: center;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.94);
+    pointer-events: none;
+    transition:
+      opacity 0.3s,
+      transform 0.5s var(--ease-out),
+      background-color 0.3s,
+      color 0.3s;
+  }
+  .era-card.on {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  .era-years {
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-size: clamp(2.3rem, 6vw, 3.6rem);
+    line-height: 1.05;
+  }
+  .era-title {
+    margin-top: 0.5rem;
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .era-look {
+    margin-top: 0.7rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    font-stretch: 112%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    opacity: 0.86;
+  }
+
+  /* ---- route line: eight eras, a tick for each station. The colonial section is a stub above it ---- */
   .route {
-    --h: min(46vh, 400px);
+    --h: min(56vh, 480px);
     position: fixed;
     z-index: 4;
     right: var(--pad);
     top: 50%;
     height: var(--h);
+    width: 20px;
     transform: translateY(-50%);
     transition: opacity 0.3s;
   }
-  .route ol {
-    position: relative;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+  :global(html.zoomed) :is(.route, .travel, .era-card) {
+    opacity: 0;
+    pointer-events: none;
   }
-  .route ol::before {
+  .route::before {
     content: '';
     position: absolute;
     right: 8px;
     top: 0;
     bottom: 0;
     width: 4px;
-    background: var(--carmine);
+    background: var(--line);
     box-shadow: 0 0 0 2px var(--paper);
+    transition: background-color 0.4s;
   }
   .route li {
-    position: relative;
+    position: absolute;
+    right: 0;
+    top: calc(var(--at) * var(--h));
     height: 0;
   }
   .route button {
@@ -594,6 +1111,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
   .stop-label {
     padding: 0.2em 0.55em;
     background: var(--paper);
+    color: var(--ink);
     font-size: 0.875rem;
     font-weight: 750;
     font-stretch: 108%;
@@ -611,6 +1129,42 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     opacity: 1;
     transform: none;
   }
+  .ticks i {
+    position: absolute;
+    right: 16px;
+    top: calc(var(--at) * var(--h) - 1px);
+    width: 7px;
+    height: 2px;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  /* The colonial section is before the first stop of the route line. */
+  .route-stub {
+    position: absolute;
+    right: 9px;
+    top: calc(var(--h) * -0.1);
+    width: 2px;
+    height: calc(var(--h) * 0.1 - 13px);
+    background: repeating-linear-gradient(var(--line) 0 5px, #0000 5px 9px);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .route-stub span {
+    position: absolute;
+    right: 12px;
+    top: -0.4em;
+    padding: 0.2em 0.55em;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 750;
+    font-stretch: 108%;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  :global(html.colonial) .route-stub {
+    opacity: 1;
+  }
   .route-train {
     position: absolute;
     right: 4px;
@@ -619,7 +1173,7 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     height: 12px;
     margin-top: -6px;
     border-radius: 50%;
-    background: var(--carmine);
+    background: var(--line);
     box-shadow: 0 0 0 3px var(--paper);
     pointer-events: none;
     transform: translateY(calc(var(--pos, 0) * var(--h)));
@@ -630,104 +1184,504 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     pointer-events: none;
   }
 
-  /* record sheet */
-  .rec {
-    position: fixed;
-    z-index: 8;
-    inset: 0 0 0 auto;
-    width: min(35rem, 100vw);
+  /* ---- shared plate for the panels of zoom levels 2 and 3 ---- */
+  .panel {
+    position: absolute;
+    right: var(--pad);
+    top: calc(var(--pad) + 64px);
+    bottom: var(--pad);
+    width: min(23rem, calc(100vw - 2 * var(--pad)));
     overflow-y: auto;
     overscroll-behavior: contain;
+    padding: 1.3rem 1.3rem 1.4rem;
     background: var(--paper);
-    padding: clamp(1.4rem, 4vw, 2.6rem);
-    padding-left: calc(clamp(1.4rem, 4vw, 2.6rem) + 10px);
-    transform: translateX(104%);
-    transition: transform 0.6s var(--ease-out);
-    --r: 6px;
-    mask: radial-gradient(var(--r) at 0 50%, #0000 96%, #000) 0 50% / 100% calc(var(--r) * 3.4) repeat-y;
-    scrollbar-color: var(--ink) var(--paper);
+    color: var(--ink);
+    box-shadow: 0 14px 34px rgb(20 14 8 / 0.34);
     scrollbar-width: thin;
+    scrollbar-color: var(--ink) var(--paper);
+    pointer-events: auto;
   }
-  .rec.on {
+  .panel :global(h2) {
+    margin-top: 0.3rem;
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .panel :global(.panel-kicker) {
+    font-size: 0.875rem;
+    font-weight: 750;
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--k, var(--ink-soft));
+  }
+
+  /* ---- zoom level 2: blips ---- */
+  .blips,
+  .graph {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.9);
+    transition:
+      opacity 0.35s,
+      transform 0.6s var(--ease-out);
+  }
+  .blips.on,
+  .graph.on {
+    opacity: 1;
     transform: none;
   }
-  .rec-close {
-    position: sticky;
-    top: 0;
-    float: right;
-    z-index: 2;
+  /* A layer that the reader leaves on the way in grows, as in a zoom. */
+  :global(html[data-level='3']) .blips,
+  :global(html[data-level='4']) :is(.blips, .graph) {
+    transform: scale(1.5);
+  }
+  .blip-field :global(.blip) {
+    position: absolute;
+    left: -22px;
+    top: -22px;
     width: 44px;
     height: 44px;
     display: grid;
     place-items: center;
-    background: var(--board);
-    color: var(--board-text);
+    pointer-events: auto;
+    transition: opacity 0.25s;
+  }
+  .blip-field :global(.blip.off) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .blip-field :global(.blip i) {
+    width: 20px;
+    height: 20px;
+    background: var(--blip, var(--line));
+    box-shadow:
+      0 0 0 3px var(--paper),
+      0 0 0 4.5px var(--ink);
+    border-radius: 50%;
     transition: transform 0.25s var(--ease-out);
   }
-  .rec-close:active {
-    transform: scale(0.94);
+  .blip-field :global(.blip::before) {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--paper);
+    animation: ping 2.6s var(--ease-out) infinite;
+    animation-delay: calc(var(--n) * -0.37s);
   }
-  .sheet {
-    position: relative;
-  }
-  .sheet[data-kind='instrument'] {
-    --k: var(--carmine);
-  }
-  .sheet[data-kind='court'] {
-    --k: var(--ultra);
-  }
-  .sheet[data-kind='office'] {
-    --k: var(--sepia);
-  }
-  .postmark {
-    display: block;
-    width: min(220px, 62%);
-    height: auto;
-    color: var(--k);
-    opacity: 0.86;
-    transform: rotate(-9deg);
-    transform-origin: 30% 50%;
-    margin: 0.2rem 0 1.3rem -0.3rem;
-  }
-  .rec.on .sheet:not([hidden]) .postmark {
-    animation: strike 0.5s var(--ease-out) 0.32s backwards;
-  }
-  @keyframes strike {
+  @keyframes ping {
     from {
+      transform: scale(1);
+      opacity: 0.9;
+    }
+    70%,
+    to {
+      transform: scale(2.7);
       opacity: 0;
-      transform: rotate(-17deg) scale(1.5);
-      filter: blur(3px);
     }
   }
-  .sheet-date {
-    font-family: var(--f-num);
-    font-weight: 640;
-    font-size: clamp(1.75rem, 2.6vw, 2.3rem);
-    line-height: 1.05;
-    color: var(--k);
+  .blip-field :global(.blip:is(:hover, :focus-visible, .hot) i) {
+    transform: scale(1.35);
   }
-  .sheet h2 {
-    margin-top: 0.6rem;
-    font-size: 1.3125rem;
+  .blip-field :global(.blip span) {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% - 4px);
+    width: max-content;
+    max-width: 15rem;
+    padding: 0.3em 0.6em;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 680;
+    line-height: 1.25;
+    text-align: left;
+    opacity: 0;
+    transform: translate(-50%, 6px);
+    pointer-events: none;
+    transition:
+      opacity 0.2s,
+      transform 0.25s var(--ease-out);
+  }
+  .blip-field :global(.blip:is(:hover, :focus-visible, .hot) span) {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  /* The form of a blip follows the medium of the era. */
+  :global(html[data-era='7']) .blip-field :global(.blip i) {
+    width: 30px;
+    height: 12px;
+    border-radius: 0;
+  }
+  :global(html[data-era='6']) .blip-field :global(.blip i) {
+    width: 14px;
+    height: 14px;
+    border-radius: 0;
+  }
+  :global(html[data-era='5']) .blip-field :global(.blip i) {
+    width: 6px;
+    height: 24px;
+    border-radius: 0;
+  }
+  :global(html[data-era='4']) .blip-field :global(.blip i) {
+    background: #0d0d0d;
+    box-shadow: 0 0 0 4px #ececea;
+  }
+  :global(html[data-era='3']) .blip-field :global(.blip i) {
+    width: 26px;
+    height: 26px;
+    border-radius: 0;
+    box-shadow: none;
+    background:
+      radial-gradient(circle, #f0c64a 0 22%, #0000 23%),
+      radial-gradient(circle at 50% 16%, var(--blip, #b3201c) 0 20%, #0000 21%),
+      radial-gradient(circle at 82% 40%, var(--blip, #b3201c) 0 20%, #0000 21%),
+      radial-gradient(circle at 70% 80%, var(--blip, #b3201c) 0 20%, #0000 21%),
+      radial-gradient(circle at 30% 80%, var(--blip, #b3201c) 0 20%, #0000 21%),
+      radial-gradient(circle at 18% 40%, var(--blip, #b3201c) 0 20%, #0000 21%);
+    filter: drop-shadow(0 0 0 #2a1410) drop-shadow(0 1.5px 0 #2a1410);
+  }
+  :global(html[data-era='2']) .blip-field :global(.blip i) {
+    width: 24px;
+    height: 18px;
+    border-radius: 2px;
+    background:
+      linear-gradient(#111, #111) 50% 50% / 14px 10px no-repeat,
+      repeating-linear-gradient(90deg, #111 0 2px, #0000 2px 5px) 0 1px / 100% 2px no-repeat,
+      repeating-linear-gradient(90deg, #111 0 2px, #0000 2px 5px) 0 15px / 100% 2px no-repeat,
+      #f0ede4;
+    box-shadow: 0 0 0 2px #111;
+  }
+  :global(html[data-era='1']) .blip-field :global(.blip i) {
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--paper);
+    outline: 3px dotted var(--paper);
+    outline-offset: 2px;
+  }
+  :global(html[data-era='0']) .blip-field :global(.blip i) {
+    width: 0;
+    height: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    border: 11px solid transparent;
+    border-top: 0;
+    border-bottom: 19px solid var(--blip, #8a2f22);
+    filter: drop-shadow(0 0 0 #efe6cf) drop-shadow(0 0 1.5px #3a2c22);
+  }
+  /* A contradiction mark has the same sign in each era. */
+  .blip-field :global(.blip[data-node-kind='contradiction']::after) {
+    content: '≠';
+    position: absolute;
+    right: -2px;
+    top: -4px;
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.875rem;
     font-weight: 800;
-    font-stretch: 92%;
-    line-height: 1.15;
-    text-wrap: balance;
+    line-height: 1;
   }
-  .sheet-cites {
-    margin-top: 0.4rem;
-    font-size: 1rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .sheet-sum {
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
     margin-top: 0.9rem;
-    max-width: 58ch;
+  }
+  .chips :global(button) {
+    min-height: 36px;
+    padding: 0.2em 0.75em;
+    font-size: 0.875rem;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+    transition:
+      background-color 0.2s,
+      color 0.2s;
+  }
+  .chips :global(button[aria-pressed='true']) {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .chips :global(button:disabled) {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .blip-list {
+    margin-top: 0.9rem;
+    border-top: 3px solid var(--ink);
+  }
+  .blip-list :global(li) {
+    border-bottom: 1.5px solid var(--paper-shade);
+  }
+  .blip-list :global(li[hidden]) {
+    display: none;
+  }
+  .blip-list :global(button) {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    gap: 0.7rem;
+    align-items: start;
+    padding: 0.7rem 0;
+    text-align: left;
+  }
+  .blip-list :global(svg) {
+    margin-top: 0.25em;
+    color: var(--k, var(--ink));
+  }
+  .blip-list :global(b) {
+    display: block;
+    font-weight: 680;
+    line-height: 1.3;
+  }
+  .blip-list :global(small) {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+  .blip-list :global(button:is(:hover, :focus-visible) b) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* ---- zoom level 3: the linked details ---- */
+  .graph::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--paper) 62%, transparent);
+    backdrop-filter: blur(5px);
+  }
+  .graph-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--ink);
+  }
+  .graph-nodes :global(.gnode) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10.5rem;
+    margin: -1.6rem 0 0 -5.25rem;
+    padding: 0.5rem 0.65rem 0.55rem;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow:
+      inset 0 0 0 1.5px var(--ink),
+      0 6px 14px rgb(20 14 8 / 0.22);
+    text-align: left;
+    pointer-events: auto;
+    transition:
+      transform 0.3s var(--ease-out),
+      background-color 0.2s,
+      color 0.2s;
+    animation: grow 0.5s var(--ease-out) backwards;
+    animation-delay: calc(var(--n) * 30ms);
+  }
+  @keyframes grow {
+    from {
+      opacity: 0;
+      scale: 0.5;
+    }
+  }
+  .graph-nodes :global(.gnode:is(:hover, :focus-visible)) {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .graph-nodes :global(.gnode b) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .graph-nodes :global(.gnode small) {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    opacity: 0.75;
+  }
+  .graph-nodes :global(.gnode.centre) {
+    width: 13rem;
+    margin: -2.2rem 0 0 -6.5rem;
+    padding: 0.8rem 0.9rem;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 0 10px 24px rgb(20 14 8 / 0.34);
+    pointer-events: none;
+  }
+  .graph-nodes :global(.gnode.centre b) {
     font-size: 1rem;
+    -webkit-line-clamp: 4;
+  }
+  .graph-nodes :global(.gnode[data-node-kind='contradiction']) {
+    box-shadow:
+      inset 0 0 0 3px var(--ink),
+      0 6px 14px rgb(20 14 8 / 0.22);
+  }
+  .node-card :global(.short) {
+    margin-top: 0.7rem;
     text-wrap: pretty;
   }
-  .sheet h3 {
-    margin-top: 2.2rem;
+  .node-card :global(.checkline) {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 0.6rem;
+    font-size: 0.875rem;
+    font-weight: 680;
+    color: var(--k, var(--ink));
+  }
+  .node-card :global(.card-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 1rem;
+    margin-top: 1rem;
+  }
+  .node-card :global(h3) {
+    margin-top: 1.4rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 3px solid var(--ink);
+    font-size: 0.875rem;
+    font-weight: 800;
+    font-stretch: 116%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .node-card :global(.rels li) {
+    border-bottom: 1.5px solid var(--paper-shade);
+  }
+  .node-card :global(.rels button) {
+    width: 100%;
+    padding: 0.6rem 0;
+    text-align: left;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .node-card :global(.rels i) {
+    font-style: normal;
+    color: var(--ink-soft);
+  }
+  .node-card :global(.rels b) {
+    font-weight: 700;
+  }
+  .node-card :global(.rels button:is(:hover, :focus-visible) b) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* ---- zoom level 4: the paper. It has the same plain form in each era. ---- */
+  .paper {
+    --paper: #fbfaf6;
+    --paper-shade: #e9e7df;
+    --ink: #1b1a1c;
+    --ink-soft: #4c484b;
+    --carmine: #a51c30;
+    --ultra: #1f3fae;
+    --sepia: #5d3b2c;
+    --green: #1c6b45;
+    --board: #1b1a1c;
+    --board-text: #fbfaf6;
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+    color: var(--ink);
+    opacity: 0;
+    transform: scale(0.82);
+    pointer-events: none;
+    transition:
+      opacity 0.35s,
+      transform 0.6s var(--ease-out);
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink) var(--paper);
+  }
+  .paper.on {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .paper-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: var(--pad);
+    padding-top: calc(var(--pad) + 60px);
+    background: linear-gradient(var(--paper) 78%, #0000);
+  }
+  .paper-crumb {
+    font-size: 0.875rem;
+    font-weight: 650;
+    color: var(--ink-soft);
+  }
+  .sheet {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 0.5rem var(--pad) 6rem;
+  }
+  .sheet :global(.kicker) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3em 0.9em;
+    font-size: 0.875rem;
+    font-weight: 750;
+    font-stretch: 110%;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--k, var(--ink-soft));
+  }
+  .sheet :global(h1) {
+    margin-top: 0.7rem;
+    font-family: var(--f-num);
+    font-weight: 640;
+    font-size: clamp(1.75rem, 4.4vw, 2.6rem);
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  .sheet :global(.abstract) {
+    margin-top: 1rem;
+    font-size: 1.3125rem;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+  .sheet :global(.teststamp) {
+    display: inline-block;
+    margin-top: 1.2rem;
+    padding: 0.25em 0.7em;
+    border: 2px solid var(--carmine);
+    color: var(--carmine);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transform: rotate(-1.5deg);
+  }
+  .sheet :global(h2) {
+    margin-top: 2.6rem;
     padding-bottom: 0.45rem;
     border-bottom: 3px solid var(--ink);
     font-size: 0.875rem;
@@ -736,29 +1690,36 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
-  .claims li {
+  .sheet :global(.para) {
     display: grid;
     grid-template-columns: 16px 1fr;
     gap: 0.8rem;
     align-items: start;
     padding: 0.85rem 0;
     border-bottom: 1.5px solid var(--paper-shade);
+    max-width: 68ch;
   }
-  .claims svg {
-    margin-top: 0.25em;
-    color: var(--k);
+  .sheet :global(.para svg) {
+    margin-top: 0.3em;
+    color: var(--k, var(--ink));
   }
-  .check {
+  .sheet :global(.para.plain) {
+    grid-template-columns: 1fr;
+    color: var(--ink-soft);
+  }
+  .sheet :global(sup) {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 0;
+  }
+  .sheet :global(.check) {
     display: block;
     margin-top: 0.15rem;
     font-size: 0.875rem;
     font-weight: 650;
-    color: var(--k);
+    color: var(--k, var(--ink-soft));
   }
-  .votes ul {
-    margin-top: 0.3rem;
-  }
-  .votes li {
+  .sheet :global(.votes li) {
     display: grid;
     grid-template-columns: minmax(7.4rem, auto) 2ch 1fr;
     gap: 0.9rem;
@@ -766,39 +1727,166 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     padding: 0.7rem 0;
     border-bottom: 1.5px solid var(--paper-shade);
   }
-  .dots {
+  .sheet :global(.dots) {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
   }
-  .dots i {
+  .sheet :global(.dots i) {
     width: 13px;
     height: 13px;
     border-radius: 50%;
     background: var(--ink);
   }
-  .vote-n {
+  .sheet :global(.vote-n) {
     font-family: var(--f-num);
     font-weight: 640;
     font-size: 1.3125rem;
     line-height: 1;
     text-align: right;
   }
-  .vote-label {
-    font-size: 1rem;
-    line-height: 1.35;
-  }
-  .note {
+  .sheet :global(.note) {
     margin-top: 0.7rem;
     font-size: 0.875rem;
     color: var(--ink-soft);
   }
-  .sheet-foot {
-    margin-top: 2.2rem;
+  .sheet :global(.linked li) {
+    border-bottom: 1.5px solid var(--paper-shade);
+  }
+  .sheet :global(.linked button) {
+    width: 100%;
+    padding: 0.7rem 0;
+    text-align: left;
+    line-height: 1.4;
+  }
+  .sheet :global(.linked i) {
+    font-style: normal;
+    color: var(--ink-soft);
+  }
+  .sheet :global(.linked b) {
+    font-weight: 700;
+  }
+  .sheet :global(.linked button:is(:hover, :focus-visible) b) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .sheet :global(.sources) {
+    padding-left: 1.4rem;
+    list-style: decimal;
+  }
+  .sheet :global(.sources li) {
+    padding: 0.55rem 0 0.55rem 0.3rem;
+    border-bottom: 1.5px solid var(--paper-shade);
+  }
+  .sheet :global(.foot) {
+    margin-top: 2.6rem;
     padding: 1rem 1.1rem;
     background: var(--paper-shade);
     font-size: 0.875rem;
     line-height: 1.45;
+  }
+
+  /* ---- the contradiction mark: two records and one fixed sentence ---- */
+  :global(.mark) {
+    margin-top: 1rem;
+    padding: 1rem;
+    box-shadow: inset 0 0 0 3px var(--ink);
+  }
+  :global(.mark-who) {
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.2;
+  }
+  :global(.mark-pair) {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.7rem;
+    align-items: stretch;
+    margin-top: 0.8rem;
+  }
+  :global(.mark-rec) {
+    padding: 0.7rem 0.8rem 0.8rem;
+    background: var(--paper-shade);
+  }
+  :global(.mark-tag) {
+    display: inline-block;
+    padding: 0 0.5em;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  :global(.mark-date) {
+    margin-top: 0.5rem;
+    font-family: var(--f-num);
+    font-weight: 640;
+    line-height: 1.2;
+  }
+  :global(.mark-text) {
+    margin-top: 0.35rem;
+    line-height: 1.4;
+  }
+  :global(.mark-src) {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+  :global(.mark-ne) {
+    align-self: center;
+    font-family: var(--f-num);
+    font-size: 1.75rem;
+    font-weight: 640;
+    line-height: 1;
+  }
+  :global(.mark-say) {
+    margin-top: 0.9rem;
+    font-size: 1.3125rem;
+    font-weight: 780;
+    line-height: 1.25;
+  }
+  :global(.mark-rule) {
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+  :global(.mark[data-shows='false']) {
+    box-shadow: inset 0 0 0 2px var(--ink-soft);
+  }
+  :global(.mark[data-shows='false'] .mark-say) {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  :global(.mark[data-shows='false'] .mark-ne) {
+    opacity: 0.3;
+  }
+  .panel :global(.mark-pair) {
+    grid-template-columns: 1fr;
+  }
+  .panel :global(.mark-ne) {
+    justify-self: center;
+  }
+
+  .testtag {
+    position: fixed;
+    z-index: 5;
+    right: var(--pad);
+    bottom: var(--pad);
+    padding: 0.25em 0.7em;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  :global(html[data-era='6']) .testtag {
+    bottom: calc(var(--pad) + 2.5rem);
+  }
+  :global(html.zoomed) .testtag {
+    opacity: 0;
   }
 
   .noscript {
@@ -812,25 +1900,48 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
   @media (max-width: 700px) {
     .route {
       right: 6px;
-      --h: min(27vh, 230px);
-      top: 36%;
+      --h: min(34vh, 270px);
+      top: 38%;
     }
     .stop {
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
       border-width: 3px;
     }
-    .route ol::before {
-      right: 6px;
+    .route::before {
+      right: 5px;
     }
     .route-train {
-      right: 2px;
+      right: 1px;
     }
-    .stop-label {
+    .ticks,
+    .stop-label,
+    .route-stub span {
+      display: none;
+    }
+    .route-stub {
+      right: 6px;
+    }
+    .zoomui {
+      top: calc(var(--pad) + 52px);
+    }
+    .zoomui li {
+      padding: 0 0.4em;
+    }
+    .zoomui li:not(.on) .zname {
       display: none;
     }
     .slip {
       padding: 1.15rem 1.05rem 1rem;
+    }
+    /* On a small screen the head of the notice is one short row. */
+    :global(html[data-era='0']) .cap .slip::before {
+      margin: -0.3rem 0 0.45rem;
+      padding: 0 0 0.3rem 1.7rem;
+      background-position: 0 30%;
+      background-size: auto 1.05rem;
+      letter-spacing: 0.14em;
+      text-align: left;
     }
     .cap-date {
       font-size: 1.75rem;
@@ -838,191 +1949,702 @@ const SCREENS = (stations.length - 1 + 0.7) * 135 + 100;
     .cap h2,
     .end h2 {
       margin-top: 0.3rem;
-      font-size: 1.3125rem;
     }
-    .cap-meta {
-      margin-top: 0.4rem;
-    }
+    .cap-meta,
     .cap-sum,
-    .end p {
+    .end p,
+    .cap-depth {
       margin-top: 0.4rem;
-      font-size: 1rem;
     }
     .cap-actions {
-      margin-top: 0.75rem;
+      margin-top: 0.6rem;
     }
     .intro {
-      top: 68px;
+      top: 118px;
     }
     .intro h1 {
       font-size: 3.6rem;
     }
-    .cue {
+    .cue,
+    .testtag,
+    .bug,
+    .clock {
       display: none;
     }
     .intro p {
-      font-size: 0.875rem;
       max-width: 12.4rem;
       padding: 0.55rem 0.7rem 0.6rem;
+    }
+    .panel {
+      left: 0;
+      right: 0;
+      top: auto;
+      bottom: 0;
+      width: auto;
+      max-height: 46svh;
+      padding: 1rem 1rem 1.2rem;
+    }
+    .paper-bar {
+      padding-top: calc(var(--pad) + 108px);
+    }
+    :global(.mark-pair) {
+      grid-template-columns: 1fr;
+    }
+    :global(.mark-ne) {
+      justify-self: center;
+    }
+    .graph-nodes :global(.gnode) {
+      width: 8rem;
+      margin-left: -4rem;
+    }
+    .graph-nodes :global(.gnode.centre) {
+      width: 9.5rem;
+      margin-left: -4.75rem;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .cue svg {
+    .cue svg,
+    .live i,
+    .tick-run span,
+    .blip-field :global(.blip::before),
+    .graph-nodes :global(.gnode) {
       animation: none;
+    }
+    .tick-run span {
+      padding-left: 1rem;
     }
     .cap,
     .end,
     .travel,
-    .rec,
     .intro,
-    .bar-mark {
+    .bar-mark,
+    .era-card,
+    .blips,
+    .graph,
+    .paper {
       transition-duration: 0.01s;
-    }
-    .rec.on .sheet:not([hidden]) .postmark {
-      animation: none;
     }
   }
 </style>
 
 <script>
-  import { startScene, type FrameState, type Scene } from '../scene/main';
-  import { stations, daysBetween } from '../data/line';
+  import { startScene, type FrameState, type Point, type Scene } from '../scene/main';
+  import { stations, gapText, KIND_LABEL, CHECK_LABEL, PRELUDE, type Check, type Kind } from '../data/line';
+  import { eras, eraById } from '../data/eras';
+  import {
+    MARK_SENTENCE,
+    NODE_LABEL,
+    SUBJECT_LABEL,
+    markById,
+    markShows,
+    marksAt,
+    neighbours,
+    nodeById,
+    nodesAt,
+    stationOf,
+    type Contradiction,
+    type MindNode,
+    type Subject,
+  } from '../data/mind';
 
   history.scrollRestoration = 'manual';
+  const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const root = document.documentElement;
   const caps = [...document.querySelectorAll<HTMLElement>('.cap')];
-  const stops = [...document.querySelectorAll<HTMLElement>('.route li')];
-  const sheets = [...document.querySelectorAll<HTMLElement>('.sheet')];
-  const rec = document.querySelector<HTMLElement>('.rec')!;
-  const end = document.querySelector<HTMLElement>('.end')!;
-  const travel = document.querySelector<HTMLElement>('.travel')!;
-  const daysEl = travel.querySelector<HTMLElement>('[data-days]')!;
-  const toEl = travel.querySelector<HTMLElement>('[data-to]')!;
-  const route = document.querySelector<HTMLElement>('.route')!;
+  const eraStops = [...document.querySelectorAll<HTMLElement>('.route li')];
+  const end = $('.end');
+  const travel = $('.travel');
+  const daysEl = $('[data-days]');
+  const toEl = $('[data-to]');
+  const dirEl = $('[data-dirword]');
+  const route = $('.route');
+  const eraCard = $('.era-card');
+  const blipsEl = $('.blips');
+  const blipField = $('.blip-field');
+  const blipList = $('.blip-list');
+  const chips = $('.chips');
+  const graphEl = $('.graph');
+  const graphNodes = $('.graph-nodes');
+  const graphLines = document.querySelector<SVGSVGElement>('.graph-lines')!;
+  const nodeCard = $('.node-card');
+  const paperEl = $('.paper');
+  const sheet = $('.sheet');
+  const levelItems = [...document.querySelectorAll<HTMLElement>('.zoomui li')];
+  const zoomInBtn = $<HTMLButtonElement>('.zoomui [data-zoom-in]');
+  const zoomOutBtn = $<HTMLButtonElement>('.zoomui [data-zoom-out]');
+
+  const CHECK_SVG: Record<Check, string> = {
+    P: '<circle cx="8" cy="8" r="6" fill="currentColor" stroke="currentColor" stroke-width="2"/>',
+    S: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor"/>',
+    U: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.6 2.2"/>',
+  };
+  const checkSvg = (c: Check) => `<svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="${CHECK_LABEL[c]}">${CHECK_SVG[c]}</svg>`;
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const stationIndex = (id: string) => stations.findIndex((s) => s.id === id);
+  /** The colour group of a node: the kind of its home station. */
+  const kindOf = (n: MindNode): Kind => stationOf(n).kind;
 
   let shown = -2;
   let travelKey = '';
-  let open = -1;
-  let opener: HTMLElement | null = null;
   let started = false;
+  let era = -1;
+  let level = 1;
+  /** The node in the centre of level 3, or the node of the paper at level 4. */
+  let sel = '';
+  /** The nodes that the reader went through at level 3. */
+  let trail: string[] = [];
+  /** The level under the paper. */
+  let paperFrom = 1;
+  let filter: Subject | 'all' = 'all';
+  let here: MindNode[] = [];
+  let waitKey = '';
+  let pending: { i: number; run: () => void } | null = null;
+  const pt: Point = { x: 0, y: 0, ok: false };
 
   const setOn = (el: HTMLElement, on: boolean) => {
     el.classList.toggle('on', on);
     el.inert = !on;
   };
 
+  // ---- the era: its theme, its frame and its title card ----
+  function setEra(n: number) {
+    era = n;
+    root.dataset.era = String(n);
+    if (n === 6) {
+      $('[data-ticker]').textContent = stations
+        .filter((s) => s.era === 6)
+        .map((s) => `${s.date}: ${s.title}`)
+        .join('   ●   ');
+    }
+  }
+  function fillEraCard(n: number) {
+    const e = eraById(n);
+    if (eraCard.dataset.era === String(n)) return;
+    eraCard.dataset.era = String(n);
+    $('[data-era-years]').textContent = e.years;
+    $('[data-era-title]').textContent = e.title;
+    $('[data-era-look]').textContent = e.look;
+    $('[data-era-loco]').textContent = `Locomotive: ${e.loco}`;
+  }
+
   const made = await startScene(
     canvas,
-    stations.map((s) => ({ en: s.board, ur: s.boardUr })),
+    stations.map((s) => ({ id: s.id, kind: s.kind, title: s.title, en: s.board, ur: s.boardUr, era: s.era, year: s.iso.slice(0, 4), signal: s.signal })),
+    Object.fromEntries(eras.map((e) => [e.id, e.entry])),
+    PRELUDE,
     (s: FrameState) => {
-      root.classList.toggle('moved', s.p > 0.006);
+      root.classList.toggle('moved', s.p > 0.006 || s.back > 0.02);
+      root.classList.toggle('colonial', s.back > 0.02);
       const atEnd = s.tail > 0.45;
       const idx = s.standing && !atEnd ? s.from : -1;
+      if (s.era !== era) setEra(s.era);
       if (idx !== shown) {
         shown = idx;
-        caps.forEach((c, i) => setOn(c, i === idx && open < 0));
+        caps.forEach((c, i) => setOn(c, i === idx && level === 1));
+        zoomInBtn.disabled = level === 4 || (level === 1 && idx < 0);
         // the address names the station, so that a visitor can share it
-        if (idx >= 0 && started) history.replaceState(null, '', idx === 0 ? location.pathname + location.search : `#${stations[idx].id}`);
-        if (open >= 0 && open !== idx) closeRecord(false);
+        if (idx >= 0 && started && level === 1) writeHash();
+        // The wait card shows one time at a takeover in the video tape era.
+        const st = idx >= 0 ? stations[idx] : null;
+        if (st && st.era === 5 && st.signal === 'takeover' && waitKey !== st.id && started) {
+          waitKey = st.id;
+          root.classList.add('wait');
+          window.setTimeout(() => root.classList.remove('wait'), 1400);
+        }
+        if (!st) waitKey = '';
+      }
+      if (pending && idx === pending.i) {
+        const run = pending.run;
+        pending = null;
+        run();
       }
       const near = s.t < 0.5 ? s.from : s.to;
-      stops.forEach((li, i) => li.classList.toggle('on', i === near));
-      route.style.setProperty('--pos', String(s.route));
-      setOn(end, atEnd);
+      const nearEra = stations[near].era;
+      eraStops.forEach((li) => li.classList.toggle('on', Number(li.dataset.era) === nearEra));
+      route.style.setProperty('--pos', String(Math.max(-0.085, s.route)));
+      setOn(end, atEnd && level === 1);
       const moving = !s.standing;
-      travel.classList.toggle('on', moving);
+      travel.classList.toggle('on', moving && !s.boundary);
       if (moving) {
-        const key = `${s.from}-${s.to}`;
+        // The train can move back along the line. Then the next station is the earlier station.
+        const dest = s.dir > 0 ? s.to : s.from;
+        const key = `${s.from}-${s.to}-${s.dir}`;
         if (key !== travelKey) {
           travelKey = key;
-          toEl.textContent = stations[s.to].date;
-          const n = daysBetween(stations[s.from], stations[s.to]);
-          daysEl.textContent = n === 1 ? '1 day' : `${n} days`;
+          toEl.textContent = stations[dest].date;
+          daysEl.textContent = gapText(stations[s.to], stations[s.from]);
+          dirEl.textContent = s.dir > 0 ? 'later' : 'earlier';
         }
       }
+      // the title card of the era that the train enters
+      const card = s.boundary && Math.abs(s.t - 0.5) < 0.27;
+      if (card) fillEraCard(s.eraTo);
+      eraCard.classList.toggle('on', card);
+      if (era === 5) {
+        // The counter of the tape runs with the train.
+        const sec = Math.round(Math.max(0, s.route) * 7200);
+        $('[data-count]').textContent = `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+        $('[data-osd]').textContent = moving ? (s.dir > 0 ? 'FF ▶▶' : '◀◀ REW') : 'PLAY ▶';
+      }
+      if (level === 2) placeBlips();
     },
-  ).catch(() => null);
+  ).catch((e) => {
+    console.error(e);
+    return null;
+  });
   // No WebGL: show the way to the timetable.
   if (!made) root.classList.add('noscene');
-  const scene: Scene = made ?? { anchors: stations.map(() => 0), span: 1, setFocus() {}, setShift() {}, snap() {} };
+  const scene: Scene = made ?? { anchors: stations.map(() => 0), span: 1, places: 1, setView() {}, setShift() {}, setBack() {}, snap() {}, project() {} };
   root.classList.add('ready');
 
-  const goTo = (p: number) => {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
+  const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight;
+  const goTo = (p: number, instant = false) => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: p * max + 2, behavior: reduce ? 'auto' : 'smooth' });
+    window.scrollTo({ top: p * maxScroll() + 2, behavior: instant || reduce ? 'instant' : 'smooth' });
+    if (instant || reduce) scene.snap();
+  };
+  // ---- the colonial section ----
+  // The line opens at 14 August 1947. The stations before that date are behind the start of the line.
+  // The visitor reaches them in reverse: a scroll up, a pull down or the Up key at the first station moves the train back.
+  /** Stations that the train stands back from the start of the line. */
+  let backT = 0;
+  const setBack = (v: number, now = false) => {
+    backT = Math.min(PRELUDE, Math.max(0, v));
+    scene.setBack(backT, now);
+  };
+  const atTop = () => window.scrollY <= 2;
+
+  /** Go to a station. A long way is one jump: a smooth scroll through many eras takes too long. */
+  const goStation = (i: number, instant = shown < 0 || Math.abs(i - shown) > 2) => {
+    if (i < PRELUDE) {
+      const far = !atTop();
+      if (far) window.scrollTo({ top: 0, behavior: 'instant' });
+      setBack(PRELUDE - i, far || instant);
+      if (far || instant) scene.snap();
+    } else {
+      setBack(0, instant);
+      goTo(scene.anchors[i], instant);
+    }
   };
 
-  function openRecord(i: number, from: HTMLElement, now = false) {
-    open = i;
-    opener = from;
-    sheets.forEach((sh, k) => (sh.hidden = k !== i));
-    rec.scrollTop = 0;
-    setOn(rec, true);
-    caps.forEach((c) => setOn(c, false));
-    scene.setFocus(true, now);
-    scene.setShift(window.innerWidth > 1000 ? 6.6 : 0, now);
-    rec.querySelector<HTMLElement>('.rec-close')!.focus({ preventScroll: true });
+  let pull = 0;
+  let topSince = performance.now();
+  let settle = 0;
+  /** The train does not stop between two stations of the colonial section. */
+  const settleBack = () => {
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => setBack(Math.round(backT)), 320);
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (atTop()) return;
+      topSince = performance.now();
+      pull = 0;
+      // The visitor moved the page with the scroll bar or a key: the train returns to the line.
+      if (backT > 0 && level === 1) setBack(0);
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (level !== 1 || e.ctrlKey) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+      if (backT > 0) {
+        e.preventDefault();
+        setBack(backT - dy / 620);
+        settleBack();
+      } else if (dy < 0 && atTop() && performance.now() - topSince > 350) {
+        // A short pull does nothing, so that the end of a fast scroll to the top does not start the section.
+        pull -= dy;
+        if (pull > 160) {
+          setBack((pull - 160) / 620);
+          settleBack();
+        }
+      } else if (dy > 0) pull = 0;
+    },
+    { passive: false },
+  );
+  let touchY = 0;
+  let touchBack = 0;
+  let touchOn = false;
+  window.addEventListener(
+    'touchstart',
+    (e) => {
+      touchY = e.touches[0].clientY;
+      touchBack = backT;
+      touchOn = level === 1 && atTop() && (backT > 0 || performance.now() - topSince > 350);
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!touchOn) return;
+      const dy = e.touches[0].clientY - touchY;
+      if (touchBack === 0 && dy < 30) return;
+      if (e.cancelable) e.preventDefault();
+      setBack(touchBack + (dy - (touchBack === 0 ? 30 : 0)) / 360);
+    },
+    { passive: false },
+  );
+  window.addEventListener('touchend', () => {
+    if (touchOn) setBack(Math.round(backT));
+    touchOn = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    const el = e.target as HTMLElement;
+    if (level !== 1 || el.closest('input,textarea')) return;
+    const up = e.key === 'ArrowUp' || e.key === 'PageUp';
+    const down = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !el.closest('button,a'));
+    if (up && atTop() && backT < PRELUDE) {
+      e.preventDefault();
+      setBack(Math.round(backT) + 1);
+    } else if (down && backT > 0) {
+      e.preventDefault();
+      setBack(Math.round(backT) - 1);
+    }
+  });
+
+  // ---- the address ----
+  function writeHash() {
+    // During a jump to a different station the address already names the new place.
+    if (shown < 0 || pending) return;
+    const id = stations[shown].id;
+    const tail = level === 2 ? '/zoom' : level === 3 ? `/n/${sel}` : level === 4 ? `/p/${sel}` : '';
+    history.replaceState(null, '', shown === PRELUDE && level === 1 ? location.pathname + location.search : `#${id}${tail}`);
   }
 
-  function closeRecord(restore = true) {
-    if (open < 0) return;
-    open = -1;
-    setOn(rec, false);
-    caps.forEach((c, k) => setOn(c, k === shown));
-    scene.setFocus(false);
-    scene.setShift(0);
-    if (restore) opener?.focus({ preventScroll: true });
+  // ---- zoom levels ----
+  // The train stays at its station while the reader is below level 1: the page keeps its scroll position.
+  // The scroll bar stays in place, so the picture does not change its width.
+  let lockY = 0;
+  window.addEventListener('scroll', () => {
+    if (level > 1 && Math.abs(window.scrollY - lockY) > 1) window.scrollTo({ top: lockY, behavior: 'instant' });
+  });
+  // The height of the page changes with the height of the window. Keep the train at its place on the line.
+  let frac = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      const m = maxScroll();
+      if (m > 0) frac = window.scrollY / m;
+    },
+    { passive: true },
+  );
+  window.addEventListener('resize', () => {
+    const y = frac * maxScroll();
+    if (level > 1) lockY = y;
+    window.scrollTo({ top: y, behavior: 'instant' });
+  });
+
+  function setLevel(l: number, place?: number) {
+    if (level === 1 && l > 1) lockY = window.scrollY;
+    level = l;
+    root.dataset.level = String(l);
+    root.classList.toggle('zoomed', l > 1);
+    levelItems.forEach((li) => li.classList.toggle('on', Number(li.dataset.l) === l));
+    zoomOutBtn.disabled = l === 1;
+    zoomInBtn.disabled = l === 4 || (l === 1 && shown < 0);
+    setOn(blipsEl, l === 2);
+    setOn(graphEl, l === 3);
+    setOn(paperEl, l === 4);
+    caps.forEach((c, i) => setOn(c, i === shown && l === 1));
+    scene.setView(Math.min(l, 3) as 1 | 2 | 3, place);
+    scene.setShift(l === 2 || l === 3 ? (window.innerWidth > 1000 ? 5.2 : 0) : 0);
+    if (started) writeHash();
   }
 
-  // A link can name a station: /#twenty-seventh-amendment. Add /record to open its record.
-  // ?at=2.5 puts the train between stations. It is for review screenshots.
-  const [hashId, hashPart] = location.hash.slice(1).split('/');
-  const linked = stations.findIndex((s) => s.id === hashId);
-  const at = new URLSearchParams(location.search).get('at');
-  if (linked > 0 || at !== null) {
-    const target = at !== null ? Number(at) / scene.span : scene.anchors[linked];
-    const pin = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      window.scrollTo({ top: target * max + (at !== null ? 0 : 2), behavior: 'instant' });
-      scene.snap();
-    };
-    pin();
-    // Hold the linked place if the window changes size before the visitor moves.
-    window.addEventListener('resize', pin);
-    const release = () => window.removeEventListener('resize', pin);
-    for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(ev, release, { once: true, passive: true });
+  /** Level 2: the details of the station where the train stands. */
+  function openStation() {
+    if (shown < 0) return;
+    const st = stations[shown];
+    here = nodesAt(st.id);
+    trail = [];
+    sel = '';
+    $('[data-blip-date]').textContent = `${st.date} · ${eraById(st.era).years}`;
+    $('[data-blip-title]').textContent = st.title;
+    blipsEl.querySelector('.blip-panel')!.setAttribute('data-kind', st.kind);
+    const subjects = new Set(here.map((n) => n.subject));
+    chips.innerHTML =
+      `<button data-filter="all" aria-pressed="${filter === 'all'}">All ${here.length}</button>` +
+      (Object.keys(SUBJECT_LABEL) as Subject[])
+        .map((k) => `<button data-filter="${k}" aria-pressed="${filter === k}" ${subjects.has(k) ? '' : 'disabled'}>${SUBJECT_LABEL[k]}</button>`)
+        .join('');
+    blipField.innerHTML = here
+      .map(
+        (n, i) =>
+          `<button class="blip" data-node="${esc(n.id)}" data-node-kind="${n.kind}" data-subject="${n.subject}" style="--n:${i}" aria-label="${esc(NODE_LABEL[n.kind])}: ${esc(n.title)}"><i></i><span>${esc(n.title)}</span></button>`,
+      )
+      .join('');
+    blipList.innerHTML = here
+      .map(
+        (n) =>
+          `<li data-kind="${kindOf(n)}" data-subject="${n.subject}"><button data-node="${esc(n.id)}">${checkSvg(n.check)}<span><b>${esc(n.title)}</b><small>${NODE_LABEL[n.kind]} · ${SUBJECT_LABEL[n.subject]}</small></span></button></li>`,
+      )
+      .join('');
+    if (filter !== 'all' && !subjects.has(filter)) filter = 'all';
+    applyFilter();
+    setLevel(2);
+    placeBlips();
   }
-  if (linked >= 0 && hashPart === 'record') {
-    openRecord(linked, document.querySelector<HTMLElement>(`[data-open="${linked}"]`)!, true);
-  }
-  started = true;
 
-  // A change of the address while the page is open also moves the train.
-  window.addEventListener('hashchange', () => {
-    const [id, part] = location.hash.slice(1).split('/');
-    const i = stations.findIndex((s) => s.id === id);
+  function applyFilter() {
+    chips.querySelectorAll<HTMLElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === filter)));
+    blipList.querySelectorAll<HTMLElement>('li').forEach((li) => (li.hidden = filter !== 'all' && li.dataset.subject !== filter));
+    blipField.querySelectorAll<HTMLElement>('.blip').forEach((b) => (b.dataset.hide = String(filter !== 'all' && b.dataset.subject !== filter)));
+  }
+
+  function placeBlips() {
+    const list = blipField.children;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i] as HTMLElement;
+      scene.project(i, pt);
+      const off = !pt.ok || b.dataset.hide === 'true';
+      b.classList.toggle('off', off);
+      if (!off) b.style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+    }
+  }
+
+  function markHTML(c: Contradiction): string {
+    const shows = markShows(c);
+    const rec = (tag: string, r: Contradiction['a']) =>
+      `<div class="mark-rec"><span class="mark-tag">${tag}</span><p class="mark-date">${esc(r.date)}</p><p class="mark-text">${esc(r.text)}</p><p class="mark-src">Source: ${esc(r.source)}. ${CHECK_LABEL[r.check]}.</p></div>`;
+    return `<div class="mark" data-shows="${shows}">
+      <p class="mark-who">${esc(c.subject)}</p>
+      <div class="mark-pair">${rec('Record A', c.a)}<div class="mark-ne" aria-hidden="true">≠</div>${rec('Record B', c.b)}</div>
+      <p class="mark-say">${shows ? MARK_SENTENCE : 'This mark is held. It does not show to the public.'}</p>
+      <p class="mark-rule">${shows ? 'An official source supports each record.' : 'One record has no official source. The mark shows when an official source supports each of the two records.'}${c.test ? ' Test data: the name and the two records are invented.' : ''}</p>
+    </div>`;
+  }
+
+  /** A sentence for one link: "<this> <relation> <that>". */
+  const relHTML = (n: MindNode, nb: ReturnType<typeof neighbours>[number]) => {
+    const other = nb.node;
+    const where = other.station !== n.station ? ` <i>(${esc(stationOf(other).date)})</i>` : '';
+    return nb.out ? `<i>${esc(n.title)} ${esc(nb.rel)}</i> <b>${esc(other.title)}</b>${where}` : `<b>${esc(other.title)}</b>${where} <i>${esc(nb.rel)} ${esc(n.title)}</i>`;
+  };
+
+  /** Level 3: one detail in the centre, and each detail that it links to. */
+  function openNode(id: string, push = true) {
+    const n = nodeById(id);
+    if (!n) return;
+    if (push && trail[trail.length - 1] !== id) trail.push(id);
+    sel = id;
+    const nbs = neighbours(id);
+    const home = stationOf(n);
+    const away = shown < 0 || home.id !== stations[shown].id;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const wide = w > 700;
+    const cx = wide ? (w - Math.min(23 * 16, w)) / 2 : w / 2;
+    const cy = wide ? h * 0.54 : h * 0.34;
+    const rx = wide ? Math.min(cx - 110, 370) : w * 0.33;
+    const ry = wide ? Math.min(h * 0.33, 300) : h * 0.14;
+    // A contradiction mark is always in the ring. The card lists each link.
+    const ring = [...nbs].sort((p, q) => Number(q.node.kind === 'contradiction') - Number(p.node.kind === 'contradiction')).slice(0, 14);
+    let lines = '';
+    let html = `<button class="gnode centre" data-kind="${kindOf(n)}" data-node-kind="${n.kind}" style="--n:0;transform:translate(${cx}px,${cy}px)" tabindex="-1"><b>${esc(n.title)}</b><small>${NODE_LABEL[n.kind]}</small></button>`;
+    ring.forEach((nb, i) => {
+      const a = -Math.PI / 2 + (i / ring.length) * Math.PI * 2 + (ring.length === 2 ? Math.PI / 2 : 0);
+      // alternate rings, so that many nodes do not cover each other
+      const k = ring.length > 6 && i % 2 === 1 ? 0.62 : 1;
+      const x = cx + Math.cos(a) * rx * k;
+      const y = cy + Math.sin(a) * ry * k;
+      lines += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-width="2" ${nb.node.station !== n.station ? 'stroke-dasharray="7 5"' : ''}/>`;
+      const far = nb.node.station !== n.station ? stationOf(nb.node).date : NODE_LABEL[nb.node.kind];
+      html += `<button class="gnode" data-node="${esc(nb.node.id)}" data-kind="${kindOf(nb.node)}" data-node-kind="${nb.node.kind}" style="--n:${i + 1};transform:translate(${x}px,${y}px)" title="${esc(nb.rel)}"><b>${esc(nb.node.title)}</b><small>${esc(far)}</small></button>`;
+    });
+    graphLines.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    graphLines.innerHTML = lines;
+    graphNodes.innerHTML = html;
+
+    const mark = n.mark ? markById(n.mark) : undefined;
+    nodeCard.setAttribute('data-kind', kindOf(n));
+    nodeCard.innerHTML = `
+      <p class="panel-kicker">${NODE_LABEL[n.kind]} · ${SUBJECT_LABEL[n.subject]} · ${esc(home.date)}</p>
+      <h2>${esc(n.title)}</h2>
+      ${mark ? markHTML(mark) : `<p class="short">${esc(n.short)}</p><p class="checkline">${checkSvg(n.check)} ${CHECK_LABEL[n.check]}${n.test ? '. Test data' : ''}</p>`}
+      <div class="card-actions">
+        <button class="board-btn" data-paper="${esc(n.id)}">Read the paper</button>
+        ${away ? `<button class="next" data-visit="${esc(n.id)}">Go to ${esc(home.date)}</button>` : ''}
+      </div>
+      <h3>${nbs.length === 1 ? '1 link' : `${nbs.length} links`}</h3>
+      <ul class="rels">${nbs.map((nb) => `<li><button data-node="${esc(nb.node.id)}">${relHTML(n, nb)}</button></li>`).join('')}</ul>`;
+    nodeCard.scrollTop = 0;
+    // The camera moves to the place of the detail, if the detail is at this station.
+    const at = here.findIndex((x) => x.id === id);
+    setLevel(3, at >= 0 ? at : undefined);
+  }
+
+  /** Level 4: the paper of one detail. */
+  function openPaper(id: string) {
+    const n = nodeById(id);
+    if (!n) return;
+    if (level !== 4) paperFrom = level;
+    sel = id;
+    const st = stationOf(n);
+    const nbs = neighbours(id);
+    const mark = n.mark ? markById(n.mark) : undefined;
+    const marks = n.kind === 'entry' ? marksAt(st.id) : [];
+    const para = (p: { text: string; check?: Check; note?: number }) =>
+      p.check
+        ? `<div class="para">${checkSvg(p.check)}<p>${esc(p.text)}${p.note ? `<sup>${p.note}</sup>` : ''}<span class="check">${CHECK_LABEL[p.check]}</span></p></div>`
+        : `<div class="para plain"><p>${esc(p.text)}</p></div>`;
+    const votes =
+      n.kind === 'entry' && st.votes
+        ? `<h2>Votes</h2><ul class="votes">${st.votes
+            .map((v) => `<li><span class="dots" aria-hidden="true">${'<i></i>'.repeat(v.n)}</span><span class="vote-n">${v.n}</span><span>${esc(v.label)}</span></li>`)
+            .join('')}</ul>${st.voteNote ? `<p class="note">${esc(st.voteNote)}</p>` : ''}`
+        : '';
+    $('[data-crumb]').textContent = `${eraById(st.era).years} · ${st.date} · ${NODE_LABEL[n.kind]}`;
+    sheet.setAttribute('data-kind', kindOf(n));
+    sheet.innerHTML = `
+      <p class="kicker"><span>${NODE_LABEL[n.kind]}</span><span>${SUBJECT_LABEL[n.subject]}</span><span>${esc(st.date)}</span></p>
+      <h1>${esc(n.title)}</h1>
+      ${mark ? '' : `<p class="abstract">${esc(n.short)}</p>`}
+      <p class="teststamp">${n.test ? 'Test data' : 'Draft. Not print-checked'}</p>
+      ${mark ? markHTML(mark) : ''}
+      ${votes}
+      ${n.sections.map((s) => `<h2>${esc(s.heading)}</h2>${s.paras.map(para).join('')}`).join('')}
+      ${marks.length ? `<h2>Contradiction marks at this station</h2>${marks.map(markHTML).join('')}` : ''}
+      ${nbs.length ? `<h2>Linked details</h2><ul class="linked">${nbs.map((nb) => `<li><button data-paper="${esc(nb.node.id)}">${relHTML(n, nb)}</button></li>`).join('')}</ul>` : ''}
+      ${n.sources.length ? `<h2>Sources</h2><ol class="sources">${n.sources.map((s) => `<li>${esc(s.text)} <span class="check">${CHECK_LABEL[s.check]}</span></li>`).join('')}</ol>` : ''}
+      <p class="foot"><strong>Status: draft.</strong> The print check is open for each statement. This is not an official record, and it is not legal advice.</p>`;
+    paperEl.scrollTop = 0;
+    setLevel(4);
+    paperEl.querySelector<HTMLElement>('[data-zoom-out]')!.focus({ preventScroll: true });
+  }
+
+  function zoomIn() {
+    if (level === 1) openStation();
+    else if (level === 2 && here.length) openNode(here[0].id);
+    else if (level === 3 && sel) openPaper(sel);
+  }
+
+  function zoomOut() {
+    if (level === 4) {
+      if (paperFrom === 3 && trail.length) openNode(trail[trail.length - 1], false);
+      else if (paperFrom >= 2 && shown >= 0) openStation();
+      else setLevel(1);
+    } else if (level === 3) {
+      trail.pop();
+      if (trail.length) openNode(trail[trail.length - 1], false);
+      else if (shown >= 0) openStation();
+      else setLevel(1);
+    } else if (level === 2) setLevel(1);
+  }
+
+  /** Move the train to the home station of a detail, then show the detail there. */
+  function visit(id: string, then: 'node' | 'paper' | 'zoom' | 'none' = 'node') {
+    const n = nodeById(id);
+    const i = n ? stationIndex(n.station) : stationIndex(id);
     if (i < 0) return;
-    closeRecord(false);
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    window.scrollTo({ top: scene.anchors[i] * max + 2, behavior: 'instant' });
-    scene.snap();
-    if (part === 'record') openRecord(i, document.querySelector<HTMLElement>(`[data-open="${i}"]`)!, true);
+    const run = () => {
+      if (then === 'none') return;
+      openStation();
+      if (then === 'node') {
+        trail = [];
+        openNode(id);
+      } else if (then === 'paper') {
+        paperFrom = 2;
+        openPaper(id);
+      }
+    };
+    if (i === shown) return run();
+    pending = { i, run };
+    setLevel(1);
+    goStation(i, true);
+  }
+
+  setLevel(1);
+
+  // A link can name a station: /#twenty-seventh-amendment. Then /record or /p/<detail> opens a paper,
+  // /zoom opens the details of the station, and /n/<detail> opens the links of one detail.
+  // ?at=2.5 puts the train between stations of the line. ?at=-1 puts it in the colonial section. It is for review screenshots.
+  function readHash(first: boolean) {
+    const [id, part, node] = location.hash.slice(1).split('/').map(decodeURIComponent);
+    const i = stationIndex(id);
+    const at = first ? new URLSearchParams(location.search).get('at') : null;
+    if (at !== null && Number(at) < 0) {
+      setBack(-Number(at), true);
+      scene.snap();
+      return;
+    }
+    if (at !== null) {
+      const pin = () => {
+        window.scrollTo({ top: (Number(at) / scene.span) * maxScroll(), behavior: 'instant' });
+        scene.snap();
+      };
+      pin();
+      // Hold the place if the window changes size before the visitor moves.
+      window.addEventListener('resize', pin);
+      const release = () => window.removeEventListener('resize', pin);
+      for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) window.addEventListener(ev, release, { once: true, passive: true });
+      return;
+    }
+    if (i < 0) return;
+    const then = part === 'record' ? 'paper' : part === 'p' ? 'paper' : part === 'n' ? 'node' : part === 'zoom' ? 'zoom' : 'none';
+    const target = (part === 'p' || part === 'n') && node && nodeById(node) ? node : id;
+    if (i === shown && then === 'none') return;
+    pending = {
+      i,
+      run: () => {
+        if (then === 'none') return;
+        openStation();
+        if (then === 'node') openNode(target);
+        else if (then === 'paper') {
+          paperFrom = 2;
+          openPaper(target);
+        }
+      },
+    };
+    setLevel(1);
+    if (i === shown) {
+      const run = pending.run;
+      pending = null;
+      run();
+    } else goStation(i, true);
+  }
+  readHash(true);
+  started = true;
+  window.addEventListener('hashchange', () => readHash(false));
+  window.addEventListener('resize', () => {
+    if (level === 3 && sel) openNode(sel, false);
   });
 
   document.addEventListener('click', (e) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-open],[data-go],[data-go-end],.rec-close');
-    if (!t) return;
-    if (t.dataset.open !== undefined) openRecord(Number(t.dataset.open), t);
-    else if (t.dataset.go !== undefined) {
-      closeRecord(false);
-      goTo(scene.anchors[Number(t.dataset.go)]);
-    } else if (t.dataset.goEnd !== undefined) goTo(1);
-    else closeRecord();
+    const t = (e.target as HTMLElement).closest<HTMLElement>('[data-open],[data-go],[data-go-end],[data-zoom-in],[data-zoom-out],[data-node],[data-paper],[data-visit],[data-filter]');
+    if (!t || (t as HTMLButtonElement).disabled) return;
+    const d = t.dataset;
+    if (d.open !== undefined) {
+      paperFrom = 1;
+      here = nodesAt(stations[Number(d.open)].id);
+      openPaper(stations[Number(d.open)].id);
+    } else if (d.go !== undefined) {
+      if (level > 1) setLevel(1);
+      goStation(Number(d.go));
+    } else if (d.goEnd !== undefined) goTo(1);
+    else if (d.zoomIn !== undefined) zoomIn();
+    else if (d.zoomOut !== undefined) zoomOut();
+    else if (d.filter !== undefined) {
+      filter = d.filter as Subject | 'all';
+      applyFilter();
+    } else if (d.visit !== undefined) visit(d.visit);
+    else if (d.paper !== undefined) openPaper(d.paper);
+    else if (d.node !== undefined) openNode(d.node);
   });
+  // A detail in the list and its blip in the scene light together.
+  blipList.addEventListener('pointerover', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-node]')?.dataset.node;
+    blipField.querySelectorAll<HTMLElement>('.blip').forEach((b) => b.classList.toggle('hot', b.dataset.node === id));
+  });
+  blipList.addEventListener('pointerleave', () => blipField.querySelectorAll('.hot').forEach((b) => b.classList.remove('hot')));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeRecord();
+    if (e.key === 'Escape' || e.key === '-') zoomOut();
+    else if ((e.key === '+' || e.key === '=') && !(e.target as HTMLElement).closest('input,textarea')) zoomIn();
   });
 </script>

@@ -10,6 +10,36 @@ Each item below has one of three marks.
 - **[Plan v0.1]** The plan proposes this. The user did not approve the plan yet.
 - **[Open]** No decision exists. Do not invent one.
 
+## Changes on 25 November 2026 (fourth session)
+
+The user made these decisions. Where an item below in this file conflicts with them, these decisions apply.
+
+- **[Confirmed]** Each era has its own visual theme. The theme shows what the era is known for. The gouache look of the first prototype belongs to the Partition era (era 1). The Zia era (era 4) is black and white.
+- **[Confirmed]** Added purpose: the site shows, through data, where the words and the acts of persons do not agree. The site does not leave out a point that the data supports.
+- **[Confirmed]** The site marks contradictions in plain words for all persons, serving judges included. This replaces the rule "votes and own reasons only, no labels" for 2017 onward, and it replaces principles 2 and 3 below.
+- **[Confirmed]** Scope: the constitutional and political core comes first. The data model accepts all other subjects (economy, wars, society, culture) from the start. Long-term aim: the most complete record of Pakistan's history, with the depth of a research paper for each detail.
+- **[Confirmed]** Depth: the reader zooms into the scene. Level 1 is the line. Level 2 is a station with blips. Level 3 is linked blips. Level 4 is the full paper with sources. This replaces "Mind does not mean a mind-map view".
+- **[Confirmed]** Rule for the era looks: each era has the look of the medium through which people saw it.
+- **[Confirmed]** The Zia era has no colour at all. It is the only era without colour: 1958 to 1971 changed from a black and white newsreel to faded colour film (26 November 2026).
+- **[Confirmed, 26 November 2026]** Each look must pass a visibility check: the train, the nameboard and the plate text must read on a wide screen and on a phone.
+- **[Confirmed]** The locomotive changes with the era. Each locomotive is true to the real trains of Pakistan in that era. Where the trains did not change much, the same locomotive stays, with small changes. The user can supply reference images.
+- **[Confirmed]** The year 1971 shows as a film that breaks.
+- **[Confirmed]** Final test for all work: each picture must be true to the Pakistani identity. A picture that can belong to a different country fails the test.
+- **[Confirmed]** The user asked for a test build of all features, with placeholder content. The build of 25 November 2026 has 32 stations in nine eras, one lens and one locomotive for each era, four zoom levels, and test contradiction marks. `DESIGN.md` has the table.
+- **[Confirmed]** The locomotive references are in `Partition-Archive-Images/Railway-Eras/` (35 images and `Sources.md`). They are reference only and do not ship.
+- Test content rules of this build. Stations of eras 0 to 7 repeat rows of plan v0.1 with the check code of the row. Thread details join statements of plan v0.1 and add no fact. Test blips and test contradiction marks use invented names ("Person A (test)") and state no fact. No real person has a contradiction mark yet.
+- **[Open]** The look of each era. Proposal 1 is the era map board: https://claude.ai/artifact/WxdpYBF9hgjH5cMZRek36u
+- **[Open]** Proposal 2 changes proposal 1. The user did not accept it yet. The medium stays as the lens of each era. The objects in each scene are Pakistani objects. No item below is verified.
+  - Era 8 (2017 to 2025): keep the phone feed. Add three lanes (Parliament, elections, courts). At the Twenty-seventh Amendment, a set of points sends cases to the Federal Constitutional Court.
+  - Era 7 (2009 to 2017): change "Breaking news" to the 8 pm talk show. At the Eighteenth Amendment, the track opens into provincial routes. The 2013 handover occurs on the platform.
+  - Era 6 (1999 to 2009): change "Early digital" to private news channels. A wall of CRT sets shows more and more tickers. Some screens go dark at the 2007 emergency.
+  - Era 5 (1988 to 1999): keep the video tape and the rewind. Add a station wall where a dismissal order covers an election poster. Add the PTV wait card at each dissolution.
+  - Era 4 (1977 to 1988): keep. Add Urdu newsprint. Put the women's march in Lahore and the journalists in the foreground.
+  - Era 3 (1972 to 1977): keep the painted hoarding. Add the 1973 Constitution as a new printed book. Protest bills cover the walls by 1977.
+  - Era 2 (1958 to 1971): keep the newsreel. Add the Islamabad plan, the two wings on the map, and the 1970 election returns at the break. The east panel continues to Bangladesh.
+  - Era 1 (1947 to 1958): keep the gouache. Put Karachi and Dhaka on the opening map. Add paper tickets, luggage tags and enamel signs.
+  - Era 0 (to 1947): keep the survey sheet.
+
 ## Platform
 
 web
@@ -30,7 +60,8 @@ web
 
 - **[Confirmed]** An interactive constitutional history of Pakistan, from 1947 to the Twenty-seventh Amendment (assent 13 November 2025).
 - **[Confirmed]** The timeline is the home view.
-- **[Confirmed]** The visitor starts at the Twenty-seventh Amendment and the creation of the Federal Constitutional Court. The visitor then travels back in time to 1947.
+- **[Confirmed, 26 November 2026]** The visitor starts at 14 August 1947 and travels forward to the Twenty-seventh Amendment and the Federal Constitutional Court (November 2025). A scroll up moves the train back. This replaces the earlier order (2025 back to 1947).
+- **[Confirmed, 26 November 2026]** The time before 1947 is not on the line. It is a hidden extra: the visitor goes in reverse from the first station and reaches the colonial section. That section shows British rule through symbols of the Crown (crown, royal cypher, pillar box, Union flag, imperial red).
 - **[Confirmed]** "Mind" means a rich linked record. It does not mean a mind-map view.
 - **[Open]** No measure of success is defined.
 

@@ -4,7 +4,7 @@ import { rng } from './util';
 export const FONT_LATIN = '"Archivo Variable", "Archivo", sans-serif';
 export const FONT_URDU = '"Noto Nastaliq Urdu Variable", "Noto Nastaliq Urdu", serif';
 
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+export function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -12,7 +12,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   return [c, ctx];
 }
 
-function tex(c: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
+export function tex(c: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -20,14 +20,14 @@ function tex(c: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
   return t;
 }
 
-function setFont(ctx: CanvasRenderingContext2D, weight: number, px: number, stretch: string, family = FONT_LATIN) {
+export function setFont(ctx: CanvasRenderingContext2D, weight: number, px: number, stretch: string, family = FONT_LATIN) {
   ctx.font = `${weight} ${px}px ${family}`;
   // Width axis of the variable font.
   (ctx as unknown as { fontStretch: string }).fontStretch = stretch;
 }
 
 /** Dry-brush marks, so that a flat colour reads as paint. */
-function brush(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, dark: string, light: string, n = 260, horizontal = true) {
+export function brush(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, dark: string, light: string, n = 260, horizontal = true) {
   const r = rng(seed);
   for (let i = 0; i < n; i++) {
     const x = r() * w;
@@ -42,40 +42,59 @@ function brush(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number
   ctx.globalAlpha = 1;
 }
 
-/** Station nameboard: white wide capitals on black, Urdu below. Source: the Lahore Junction board. */
-export function nameboardTexture(en: string, ur: string): THREE.CanvasTexture {
-  const [c, ctx] = canvas(1536, 640);
-  ctx.fillStyle = '#1d1a1c';
-  ctx.fillRect(0, 0, c.width, c.height);
-  brush(ctx, c.width, c.height, 11, '#000000', '#4a4448', 120);
-  ctx.strokeStyle = '#efe9da';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(22, 22, c.width - 44, c.height - 44);
-  ctx.fillStyle = '#f4efe2';
+/**
+ * Station nameboard.
+ * black: white wide capitals on black, Urdu below. Source: the Lahore board from before Partition.
+ * white: Urdu above, black capitals below, on a pale board with a green frame. Source: the Sangla Hill and Kotri boards.
+ */
+export function nameboardTexture(en: string, ur: string, style: 'black' | 'white' = 'black'): THREE.CanvasTexture {
+  const W = 1536;
+  const H = 640;
+  const [c, ctx] = canvas(1024, 427);
+  ctx.scale(1024 / W, 427 / H);
+  const white = style === 'white';
+  const ground = white ? '#efe9d8' : '#1d1a1c';
+  const ink = white ? '#1f1a17' : '#f4efe2';
+  ctx.fillStyle = white ? '#9fb7a2' : ground;
+  ctx.fillRect(0, 0, W, H);
+  if (white) {
+    ctx.fillStyle = ground;
+    ctx.fillRect(34, 34, W - 68, H - 68);
+    brush(ctx, W, H, 13, '#b9ad8f', '#ffffff', 160);
+  } else {
+    brush(ctx, W, H, 11, '#000000', '#4a4448', 120);
+    ctx.strokeStyle = '#efe9da';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(22, 22, W - 44, H - 44);
+  }
+  ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  let px = 250;
+  // The Latin line is in the upper part on a black board and in the lower part on a white board.
+  const latinBase = white ? 560 : 300;
+  const urduTop = white ? 60 : 378;
+  let px = white ? 190 : 250;
   setFont(ctx, 800, px, 'expanded');
-  while (ctx.measureText(en).width > c.width - 150 && px > 80) {
+  while (ctx.measureText(en).width > W - 170 && px > 80) {
     px -= 6;
     setFont(ctx, 800, px, 'expanded');
   }
-  ctx.fillText(en, c.width / 2, 300);
-  ctx.fillRect(70, 350, c.width - 140, 6);
-  // The Urdu line must stay clear of the rule above it and of the frame below it.
+  ctx.fillText(en, W / 2, latinBase);
+  if (!white) ctx.fillRect(70, 350, W - 140, 6);
+  // The Urdu line must stay clear of the Latin line and of the frame.
   ctx.direction = 'rtl';
-  ctx.textBaseline = 'alphabetic';
-  let base = 520;
-  for (let upx = 126; upx > 70; upx -= 6) {
+  const room = white ? 300 : 204;
+  let base = urduTop + room * 0.7;
+  for (let upx = white ? 170 : 126; upx > 70; upx -= 6) {
     ctx.font = `600 ${upx}px ${FONT_URDU}`;
     const m = ctx.measureText(ur);
     const need = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-    if (need <= 204) {
-      base = 378 + m.actualBoundingBoxAscent + (204 - need) / 2;
+    if (need <= room) {
+      base = urduTop + m.actualBoundingBoxAscent + (room - need) / 2;
       break;
     }
   }
-  ctx.fillText(ur, c.width / 2, base);
+  ctx.fillText(ur, W / 2, base);
   return tex(c);
 }
 
@@ -98,23 +117,41 @@ export function signTexture(en: string, ur: string): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Coach side: Indian red, a row of shaded windows and three doors. */
-export function coachSideTexture(seed: number): THREE.CanvasTexture {
+/** Colours of a coach side, from the top down: the upper part, the band at the windows, the lower part. */
+export interface CoachLivery {
+  upper: string;
+  band: string;
+  lower: string;
+  /** Thin lines above and below the band. */
+  line: string;
+  /** Dark and light paint marks. */
+  dark: string;
+  light: string;
+}
+
+/** Coach side: three bands of colour, a row of shaded windows and three doors. */
+export function coachSideTexture(seed: number, lv: CoachLivery): THREE.CanvasTexture {
   const [c, ctx] = canvas(2048, 340);
-  ctx.fillStyle = '#8b3a30';
-  ctx.fillRect(0, 0, c.width, c.height);
-  brush(ctx, c.width, c.height, seed, '#5e231d', '#b65a48', 300);
+  ctx.fillStyle = lv.upper;
+  ctx.fillRect(0, 0, c.width, 52);
+  ctx.fillStyle = lv.band;
+  ctx.fillRect(0, 52, c.width, 148);
+  ctx.fillStyle = lv.lower;
+  ctx.fillRect(0, 200, c.width, 140);
+  brush(ctx, c.width, c.height, seed, lv.dark, lv.light, 300);
   // waist line and cant rail
-  ctx.fillStyle = '#e9d9a6';
+  ctx.fillStyle = lv.line;
   ctx.fillRect(0, 196, c.width, 6);
-  ctx.fillRect(0, 44, c.width, 5);
-  ctx.fillStyle = '#6f2c25';
+  ctx.fillRect(0, 48, c.width, 5);
+  ctx.fillStyle = lv.dark;
+  ctx.globalAlpha = 0.5;
   ctx.fillRect(0, 300, c.width, 40);
+  ctx.globalAlpha = 1;
   const doors = [70, 990, 1900];
   const drawDoor = (x: number) => {
-    ctx.fillStyle = '#7a3028';
+    ctx.fillStyle = lv.lower;
     ctx.fillRect(x - 46, 52, 92, 250);
-    ctx.strokeStyle = '#4f1d18';
+    ctx.strokeStyle = lv.dark;
     ctx.lineWidth = 4;
     ctx.strokeRect(x - 46, 52, 92, 250);
     ctx.fillStyle = '#26252e';
@@ -130,57 +167,216 @@ export function coachSideTexture(seed: number): THREE.CanvasTexture {
       continue;
     }
     // window with frame and louvre shade
-    ctx.fillStyle = '#ead9a8';
+    ctx.fillStyle = lv.light;
     ctx.fillRect(x - 6, 66, 104, 112);
     ctx.fillStyle = '#26252e';
     ctx.fillRect(x, 72, 92, 100);
     ctx.fillStyle = '#4b4a58';
     ctx.fillRect(x, 72, 92, 26);
-    ctx.fillStyle = '#ead9a8';
+    ctx.fillStyle = lv.light;
     ctx.fillRect(x + 44, 72, 4, 100);
     x += 128;
   }
   return tex(c);
 }
 
-/** Tender side: green panel, lined, with the working title. */
-export function tenderSideTexture(): THREE.CanvasTexture {
+/** Tender side: black, lined in red, with the letters of the railway. Source: SPS No. 3157. */
+export function tenderSideTexture(letters: string): THREE.CanvasTexture {
   const [c, ctx] = canvas(1536, 420);
-  ctx.fillStyle = '#4b6a4a';
+  ctx.fillStyle = '#232024';
   ctx.fillRect(0, 0, c.width, c.height);
-  brush(ctx, c.width, c.height, 5, '#2c4530', '#6f8f69', 240);
-  ctx.strokeStyle = '#e3c873';
-  ctx.lineWidth = 7;
+  brush(ctx, c.width, c.height, 5, '#0f0d10', '#4d484f', 240);
+  ctx.strokeStyle = '#b3352a';
+  ctx.lineWidth = 6;
   ctx.strokeRect(46, 44, c.width - 92, c.height - 88);
-  ctx.strokeStyle = '#2a3a2c';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(60, 58, c.width - 120, c.height - 116);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  setFont(ctx, 700, 150, 'expanded');
-  const text = 'D A S T O O R';
-  ctx.fillStyle = '#7a2a1f';
-  ctx.fillText(text, c.width / 2 + 6, c.height / 2 + 12);
-  ctx.fillStyle = '#e8cf7c';
-  ctx.fillText(text, c.width / 2, c.height / 2 + 6);
+  setFont(ctx, 700, 120, 'expanded');
+  // the letters stand far apart, as on the tender of No. 3157
+  const parts = letters.split(' ');
+  const span = c.width * 0.5;
+  parts.forEach((ch, i) => {
+    const x = c.width / 2 + (parts.length === 1 ? 0 : (i / (parts.length - 1) - 0.5) * span);
+    ctx.fillStyle = '#5a3a1c';
+    ctx.fillText(ch, x + 4, c.height / 2 + 10);
+    ctx.fillStyle = '#d9b85a';
+    ctx.fillText(ch, x, c.height / 2 + 6);
+  });
   return tex(c);
 }
 
-/** Cab side: green panel with one window. */
-export function cabSideTexture(): THREE.CanvasTexture {
+/** Cab side: black, with a red window shutter and a number plate. Source: SPS No. 3157. */
+export function cabSideTexture(number: string, cls: string): THREE.CanvasTexture {
   const [c, ctx] = canvas(512, 640);
-  ctx.fillStyle = '#4b6a4a';
+  ctx.fillStyle = '#232024';
   ctx.fillRect(0, 0, c.width, c.height);
-  brush(ctx, c.width, c.height, 8, '#2c4530', '#6f8f69', 120);
-  ctx.strokeStyle = '#e3c873';
+  brush(ctx, c.width, c.height, 8, '#0f0d10', '#4d484f', 120);
+  // window opening and its red shutter
+  ctx.fillStyle = '#141216';
+  ctx.fillRect(150, 70, 250, 220);
+  ctx.fillStyle = '#c5412c';
+  ctx.fillRect(96, 70, 92, 220);
+  ctx.fillStyle = '#8f2a1c';
+  for (let y = 84; y < 282; y += 22) ctx.fillRect(96, y, 92, 5);
+  // number plate
+  ctx.strokeStyle = '#d9b85a';
   ctx.lineWidth = 6;
-  ctx.strokeRect(36, 330, c.width - 72, 270);
-  ctx.fillStyle = '#e9dcae';
-  ctx.fillRect(110, 78, 300, 210);
-  ctx.fillStyle = '#211f27';
-  ctx.fillRect(124, 92, 272, 182);
-  ctx.fillStyle = '#3d3b49';
-  ctx.fillRect(124, 92, 272, 50);
+  ctx.strokeRect(150, 372, 212, 150);
+  ctx.fillStyle = '#d9b85a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  setFont(ctx, 800, 84, 'normal');
+  ctx.fillText(number, 256, 428);
+  setFont(ctx, 700, 40, 'normal');
+  ctx.fillText(cls, 256, 492);
+  return tex(c);
+}
+
+/** Paint scheme of a diesel locomotive. Each scheme comes from one reference photo. */
+export interface DieselLivery {
+  body: string;
+  dark: string;
+  light: string;
+  /** Lines along the side: position from the top (0 to 1), height (0 to 1) and colour. */
+  stripes: [number, number, string][];
+  /** Colours of the V on the nose, from the outer line to the inner line. */
+  chevron: string[];
+  number: string;
+  cls: string;
+  /** Colour of the numbers and the letters. */
+  text: string;
+}
+
+/** Long side of a diesel body: paint, lines, doors, louvres and the letters P R. */
+export function dieselSideTexture(lv: DieselLivery, panels: number, letters = true): THREE.CanvasTexture {
+  const [c, ctx] = canvas(2048, 400);
+  ctx.fillStyle = lv.body;
+  ctx.fillRect(0, 0, c.width, c.height);
+  brush(ctx, c.width, c.height, 31, lv.dark, lv.light, 320);
+  // doors of the engine room, with louvres in every second door
+  const w = c.width / panels;
+  for (let i = 0; i < panels; i++) {
+    ctx.strokeStyle = lv.dark;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(i * w + 8, 26, w - 16, c.height - 60);
+    if (i % 2 === 0) {
+      ctx.fillStyle = lv.dark;
+      for (let y = 250; y < 340; y += 14) ctx.fillRect(i * w + 30, y, w - 60, 7);
+    }
+  }
+  for (const [y, h, col] of lv.stripes) {
+    ctx.fillStyle = col;
+    ctx.fillRect(0, y * c.height, c.width, h * c.height);
+  }
+  if (letters) {
+    ctx.fillStyle = lv.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    setFont(ctx, 800, 86, 'expanded');
+    ctx.fillText('P', c.width / 2 - 120, 205);
+    ctx.fillText('R', c.width / 2 + 120, 205);
+  }
+  return tex(c);
+}
+
+/** Cab side of a diesel: one window, a door, the number and the class. */
+export function dieselCabTexture(lv: DieselLivery): THREE.CanvasTexture {
+  const [c, ctx] = canvas(512, 560);
+  ctx.fillStyle = lv.body;
+  ctx.fillRect(0, 0, c.width, c.height);
+  brush(ctx, c.width, c.height, 17, lv.dark, lv.light, 120);
+  ctx.fillStyle = lv.light;
+  ctx.fillRect(150, 50, 300, 170);
+  ctx.fillStyle = '#1c2026';
+  ctx.fillRect(162, 62, 276, 146);
+  ctx.fillStyle = '#39424d';
+  ctx.fillRect(162, 62, 276, 40);
+  ctx.strokeStyle = lv.dark;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(30, 40, 96, 480);
+  ctx.fillStyle = lv.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  setFont(ctx, 700, 34, 'normal');
+  ctx.fillText(lv.cls, 300, 290);
+  setFont(ctx, 800, 100, 'normal');
+  ctx.fillText(lv.number, 300, 370);
+  return tex(c);
+}
+
+/** Cab end with two windows. */
+export function dieselWindowsTexture(lv: DieselLivery): THREE.CanvasTexture {
+  const [c, ctx] = canvas(640, 512);
+  ctx.fillStyle = lv.body;
+  ctx.fillRect(0, 0, c.width, c.height);
+  brush(ctx, c.width, c.height, 23, lv.dark, lv.light, 100);
+  for (const x of [40, 340]) {
+    ctx.fillStyle = lv.light;
+    ctx.fillRect(x, 60, 260, 180);
+    ctx.fillStyle = '#1c2026';
+    ctx.fillRect(x + 12, 72, 236, 156);
+    ctx.fillStyle = '#39424d';
+    ctx.fillRect(x + 12, 72, 236, 44);
+  }
+  return tex(c);
+}
+
+/** Nose end: the V lines of Pakistan Railways and the number. */
+export function chevronTexture(lv: DieselLivery): THREE.CanvasTexture {
+  const [c, ctx] = canvas(640, 480);
+  ctx.fillStyle = lv.body;
+  ctx.fillRect(0, 0, c.width, c.height);
+  brush(ctx, c.width, c.height, 29, lv.dark, lv.light, 100);
+  const band = 44;
+  lv.chevron.forEach((col, i) => {
+    const top = 150 + i * (band + (lv.chevron.length > 2 ? 0 : 34));
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, top);
+    ctx.lineTo(c.width / 2, top + 190);
+    ctx.lineTo(c.width, top);
+    ctx.lineTo(c.width, top + band);
+    ctx.lineTo(c.width / 2, top + 190 + band);
+    ctx.lineTo(0, top + band);
+    ctx.closePath();
+    ctx.fill();
+  });
+  ctx.fillStyle = lv.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  setFont(ctx, 800, 92, 'normal');
+  ctx.fillText(lv.number, c.width / 2, 86);
+  return tex(c);
+}
+
+/** Plate below the buffer beam: yellow and black lines at an angle. */
+export function hazardTexture(): THREE.CanvasTexture {
+  const [c, ctx] = canvas(512, 128);
+  ctx.fillStyle = '#e8c21f';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#17161a';
+  for (let x = -128; x < c.width + 128; x += 76) {
+    ctx.beginPath();
+    ctx.moveTo(x, c.height);
+    ctx.lineTo(x + 38, c.height);
+    ctx.lineTo(x + 38 + 90, 0);
+    ctx.lineTo(x + 90, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return tex(c);
+}
+
+/** Paint for the round nose of the DL500: dark above, a pale band with dark lines, dark below. */
+export function noseTexture(lv: DieselLivery, band: string): THREE.CanvasTexture {
+  const [c, ctx] = canvas(512, 512);
+  ctx.fillStyle = lv.body;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 150, c.width, 150);
+  ctx.fillStyle = lv.body;
+  for (const y of [186, 220, 254]) ctx.fillRect(0, y, c.width, 9);
+  brush(ctx, c.width, c.height, 37, lv.dark, lv.light, 160);
   return tex(c);
 }
 
@@ -281,7 +477,13 @@ export function puffTexture(): THREE.CanvasTexture {
 
 /** Large year numerals that stand in the landscape. */
 export function yearTexture(text: string): THREE.CanvasTexture {
-  const [c, ctx] = canvas(2048, 900);
+  const [c, ctx] = canvas(1024, 450);
+  ctx.scale(0.5, 0.5);
+  return yearPaint(c, ctx, text);
+}
+
+function yearPaint(real: HTMLCanvasElement, ctx: CanvasRenderingContext2D, text: string): THREE.CanvasTexture {
+  const c = { width: 2048, height: 900 };
   ctx.clearRect(0, 0, c.width, c.height);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -299,7 +501,7 @@ export function yearTexture(text: string): THREE.CanvasTexture {
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-  return tex(c);
+  return tex(real);
 }
 
 /** Ground paint: large soft patches and long dry-brush marks. It repeats. */
@@ -427,5 +629,6 @@ export async function fontsReady(): Promise<void> {
   await Promise.all([
     f.load(`800 80px ${FONT_LATIN}`, 'NOV 2025'),
     f.load(`600 80px ${FONT_URDU}`, '۱۴ نومبر ۲۰۲۵ زیرِ تعمیر'),
+    f.load('400 80px "Pacifico"', 'Constitution 1973'),
   ]).catch(() => undefined);
 }

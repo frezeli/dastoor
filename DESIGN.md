@@ -1,6 +1,6 @@
 ---
 name: Dastoor
-description: The constitutional history of Pakistan as a painted railway line that the visitor rides back in time.
+description: The constitutional history of Pakistan as a painted railway line that the visitor rides from 1947 to 2025.
 colors:
   paper: "#f4f5ef"
   paper-shade: "#e4e6dd"
@@ -129,6 +129,58 @@ components:
 ---
 
 # Design System: Dastoor
+
+## Second prototype: one look for each era (25 November 2026)
+
+This section records the test build of 25 November 2026. Where it conflicts with a section below, this section applies. The sections below record the first prototype, which is now the look of era 1 only.
+
+**Final test (the user's rule):** each picture must be true to the Pakistani identity. A picture that can belong to a different country fails.
+
+**Rule for the looks (accepted by the user):** each era has the look of the medium through which people saw it. One full-screen lens (`src/scene/lens.ts`) draws the same 3D scene through that medium. The plate colours of the page change with the era (`html[data-era]` in `src/pages/index.astro`).
+
+| Era | Years | Lens | Plate | Locomotive (reference photo) | Blip |
+|---|---|---|---|---|---|
+| 8 | 2017 to 2025 | Tall phone picture. The sides are sharp and quiet, so that a nameboard at the side reads | White card, round corners | ZCU-30, No. 6354 | Notification dot |
+| 7 | 2009 to 2017 | One large window and two small windows on a studio ground | Blue plate, red bar | HGMU-30, No. 8203 | Ticker item |
+| 6 | 1999 to 2009 | One large television set with the full picture, and small sets beside it. The small sets go dark at the 2007 emergency | Dark plate, amber line, news ticker | RGE-24, No. 5206 | Pixel |
+| 5 | 1988 to 1999 | Video tape. The tape rewinds while the train moves | Black plate, white frame | PHA-20, No. 8318 | Tape counter mark |
+| 4 | 1977 to 1988 | Fine newsprint: a sharp black picture, fine dots in the middle tones, hard ink outlines. Two blank spaces in one lower corner. No colour | Newsprint, double rule | HBU-20, No. 8075 | Halftone dot |
+| 3 | 1972 to 1977 | Flat strong colour with a dark outline | Cream panel, red and mustard border | GMU-30, No. 4734 | Painted flower |
+| 2 | 1958 to 1971 | Faded colour film of the 1960s, with grain and a thin gate. The film breaks at 1971 | Cinema curtain red, cream letters, gold board | ALCo DL500, No. 3806 | Film frame |
+| 1 | 1947 to 1958 | None: the gouache scene as painted | Perforated paper slip | SPS, No. 3157 | Stamp perforation |
+| 0 | To 1947 | Survey sheet of the Crown: engraved lines on paper, solid ink in the dark tones, a red graticule. Red paint prints in imperial red | Ivory notice with a crown and "Under the Crown", imperial red board | SPS, with the letters N W R | Survey point |
+
+**Direction (user decision, 26 November 2026).** The line runs forward: 14 August 1947 to November 2025. A scroll up moves the train back along the line. Era 0 is not on the line. It is the colonial section, a hidden extra: at the first station, a scroll up, a pull down or the Up key moves the train back, to 18 July 1947 and then to 1935. `PRELUDE` in `src/data/line.ts` is the count of those stations.
+
+**Named rules**
+- **The Cut Rule.** A break of the constitutional order cuts the lens in one frame, with one roll and one flash (1958, 1971 to 1972, 1977, 1999). A lawful change blends the two lenses (1947, 1988, 2009, 2017).
+- **The Nameboard Rule.** At each station the nameboard must read, on a wide screen and on a phone. The view from above and the far views are for the journey only. No lens covers, cuts or blurs the nameboard.
+- **The One Dark Era Rule.** Era 4 is the only era without colour. No other era is black and white.
+- **The Zoom Rule.** Four levels: 1 the line, 2 the station with blips, 3 the links of one detail, 4 the paper. A layer that the reader leaves grows. A layer that the reader enters starts small.
+- **The Plain Paper Rule.** The paper of level 4 has the same plain form in each era.
+- **The Two Records Rule.** A contradiction mark shows two dated records and one fixed sentence: "Record B does not agree with Record A." It shows only when an official source supports each record. The same test applies to each person, party and institution.
+- **The No Colour Rule.** Era 4 has no colour in the lens and no colour on a plate.
+
+**Objects of each era at a station** (`src/scene/props.ts`). The lens gives the medium. The objects give the place. The words on an object are station data or plain names.
+
+| Era | Large board behind the platform | Small object on the platform | Special |
+|---|---|---|---|
+| 8 | Three lanes: Parliament, elections, courts. The lane of the station is lit | None | A branch track to a board "Federal Constitutional Court" at the Twenty-seventh Amendment |
+| 7 | None | Television camera. Dish on the roof | Four branch tracks with province boards at the Eighteenth Amendment |
+| 6 | None | Stack of television sets. Dish on the roof | The sets are dark at the 2007 emergency |
+| 5 | Wall with election posters and chalk | None | An "Order" paper covers the posters at the 1999 takeover |
+| 4 | None | Newspaper stand. Each sheet has blank spaces | None |
+| 3 | Painted hoarding with the name and the date of the station | None | The Constitution as a book at 14 August 1973. Bills cover the hoarding at 5 July 1977 |
+| 2 | Two route boards: West Pakistan and East Pakistan | Ballot box (1970). Plan of Islamabad on an easel (1962) | The east board is off its frame at 16 December 1971 |
+| 1 | Enamel sign "Karachi · Dacca" | Trunks and a bedroll with luggage tags | None |
+| 0 | Imperial red board: a crown above "N. W. R." | Surveying instrument. Red pillar box with a crown and "G R I" | Union flag on the tower of the station |
+
+**Open points**
+- The user did not examine these looks and these objects yet. That each object belongs to its era is not verified.
+- The objects have no persons. The women's march and the journalists of era 4 are not drawn.
+- A person who reads Urdu must check the Urdu on the objects: پارلیمان, انتخابات, عدالتیں, وفاقی آئینی عدالت, پنجاب, سندھ, خیبر پختونخوا, بلوچستان, ووٹ, حکم نامہ, اخبار, آئینِ پاکستان, مغربی پاکستان, مشرقی پاکستان, عام انتخابات, اسلام آباد, and the city names.
+- The coach colours of eras 0 and 1 are not verified.
+- A person who reads Urdu must check the four Urdu strings of the frames: براہِ راست, رات ۸ بجے, تازہ ترین, انتظار فرمائیے.
 
 ## Overview
 

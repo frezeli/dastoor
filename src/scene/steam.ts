@@ -27,9 +27,10 @@ export class Steam {
     }
   }
 
-  emit(p: THREE.Vector3, v: THREE.Vector3, size: number, grow: number, life: number): void {
+  emit(p: THREE.Vector3, v: THREE.Vector3, size: number, grow: number, life: number, tint = 0xffffff): void {
     const puff = this.pool[this.next];
     this.next = (this.next + 1) % this.pool.length;
+    puff.sprite.material.color.setHex(tint);
     puff.sprite.position.copy(p);
     puff.sprite.visible = true;
     puff.v.copy(v);
